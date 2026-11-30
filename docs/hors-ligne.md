@@ -160,3 +160,15 @@ pour l'instant :
 Si le vrai offline total devenait un jour nécessaire, la piste serait un
 PMTiles régional Protomaps + un style adapté à son schéma — un changement de
 rendu assumé, à trancher le moment venu.
+
+## Limite connue : User-Agent
+
+Les [conditions d'OpenFreeMap](https://openfreemap.org/tos/) limitent un
+téléchargement hors-ligne à 3 000 tuiles, 50 Mo et 4 requêtes parallèles, et
+demandent un `User-Agent` unique qui identifie l'application. La préparation
+respecte les limites de volume et de parallélisme (`PARALLELE = 4` dans
+`assets/js/hors-ligne.js`). Elle ne peut pas respecter la règle du
+`User-Agent` : un navigateur interdit à une page web de fixer cet en-tête.
+
+Un message a été envoyé à info@openfreemap.org le 2026-11-30 pour savoir si la
+règle s'applique aux sites web. Sans réponse, rien ne change côté code.
