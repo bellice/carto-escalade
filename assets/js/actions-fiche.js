@@ -31,8 +31,9 @@ const DUREE_CONFIRMATION = 1500;
 //                   qu'une copie locale qui divergerait.
 // popupCourante   : () => la fiche suivie, ou null
 // allerVers       : (nom, origineCle) => navigation
+// slugDe          : (cle) => slug d'URL de la falaise, ou undefined
 export function cablerActionsFiche({
-  urlRoute, lireFicheReduite, ecrireFicheReduite, popupCourante, allerVers,
+  urlRoute, lireFicheReduite, ecrireFicheReduite, popupCourante, allerVers, slugDe,
 }) {
   document.addEventListener('click', (e) => {
     // Détail des voies : swap de contenu dans la MÊME fiche, voir marqueurs.js.
@@ -73,12 +74,13 @@ export function cablerActionsFiche({
       return;
     }
 
-    // Construit le même lien profond que lit le handler ?falaise= de navigation.js.
-    // navigator.share quand il existe (feuille de partage native), repli
-    // presse-papiers sinon.
+    // Construit le même lien profond que lit le handler ?falaise= de navigation.js
+    // (le slug ; la clé nom::secteur si le slug manque). navigator.share quand il
+    // existe (feuille de partage native), repli presse-papiers sinon.
     const btnPartager = e.target.closest('.btn-partager');
     if (btnPartager) {
-      const url = `${location.origin}${location.pathname}?falaise=${encodeURIComponent(btnPartager.dataset.cle)}`;
+      const identifiant = (slugDe && slugDe(btnPartager.dataset.cle)) || btnPartager.dataset.cle;
+      const url = `${location.origin}${location.pathname}?falaise=${encodeURIComponent(identifiant)}`;
       if (navigator.share) {
         navigator.share({ title: btnPartager.dataset.nom, url }).catch(() => {});
       } else {

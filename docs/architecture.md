@@ -171,14 +171,29 @@ Ouvrir une fiche falaise (panneau desktop ou feuille mobile) met
 la rouvre. Le code est dans `navigation.js` : `suivrePopup`,
 `synchroniserUrlFiche` et `rejouerUrlFiche`.
 
-**Format.** `?falaise=<clé>`, le même que celui du bouton « Partager »
-(`actions-fiche.js`) et que lit `ouvrirLienProfond`. La clé est `nom::secteur`
-quand le secteur diffère du nom, sinon `nom` (`cleFalaise`, `donnees.js`). Des
-noms se répètent (18 en double dans la Drôme), donc un slug tiré du nom seul
-serait ambigu. Les données n'ont ni slug ni identifiant : un
-`#falaise=<slug>` aurait demandé d'en générer un dans les quatre
-`data.geojson` et créé un second format pour la même chose. `?pratique=` et le
-hash sont conservés.
+**Format.** `?falaise=<slug>`, par exemple `?falaise=la-tour-cathy`. C'est
+aussi le lien que produit le bouton « Partager » (`actions-fiche.js`). Le slug
+vient de `slugFalaise` (`donnees.js`) : nom, suivi du secteur quand il diffère
+du nom (même règle que la clé `nom::secteur` de `cleFalaise`), sans accents, en
+minuscules, séparé par des tirets. Des noms se répètent (18 en double dans la
+Drôme), d'où le secteur dans le slug. Si deux falaises d'un lieu donnaient le
+même slug, `slugsFalaises` ajoute `-2`, `-3`, dans l'ordre alphabétique de leur
+clé. Il n'y a aucune collision aujourd'hui (323 falaises, quatre lieux).
+`?pratique=` et le hash sont conservés.
+
+**Où est calculé le slug.** Au chargement, dans `construireEntrees` (`carte.js`),
+et posé sur `entree.slug`. Il n'est pas dans `data.geojson` : ce fichier est
+généré par un autre dépôt (`escalade/scripts/export_geojson.py`). Un test
+statique vérifie, sur les quatre lieux, que les slugs sont uniques, bien formés
+et qu'aucun n'est égal à une clé existante.
+
+**Anciens liens.** `?falaise=<clé nom::secteur>` continue d'ouvrir la fiche
+(`cleDepuisParametre`, `navigation.js` : le slug est cherché en premier, puis la
+clé). Une fois la fiche ouverte, l'URL est réécrite avec le slug par
+`replaceState`, sans nouvelle entrée : l'adresse affichée est la forme courante,
+et ce qu'on copie ensuite est un lien propre. Le test statique sur les slugs
+garantit qu'un slug ne peut pas être égal à une clé, donc qu'une valeur ne peut
+pas désigner deux fiches.
 
 **Règles d'historique.**
 - `pushState` une seule fois, en passant de « aucune fiche » à « une fiche ».
@@ -315,9 +330,12 @@ popup attachée au marqueur) et ne passent pas par `?falaise=`.
 
 ### Renommer une falaise casse les anciens liens
 
-La clé est faite de textes (`nom::secteur`). Changer le nom ou le secteur d'une
-falaise dans les données invalide les liens déjà partagés : la page s'ouvre
-sans fiche. C'était déjà vrai pour le bouton « Partager ».
+Le slug et la clé sont faits des mêmes textes (nom et secteur). Changer le nom
+ou le secteur d'une falaise dans les données change son slug et sa clé, et
+invalide les liens déjà partagés : la page s'ouvre sans fiche. Le slug ne
+change pas ça, il rend seulement l'adresse lisible. De même, si une falaise
+s'ajoute entre deux homonymes, l'ordre alphabétique des clés peut changer les
+suffixes `-2`, `-3` (sans objet tant qu'aucune collision n'existe).
 
 ### Fermer une fiche laisse une entrée sans fiche
 

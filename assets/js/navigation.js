@@ -61,8 +61,10 @@ export function suivrePopup(popup, ouverte) {
 }
 
 // --- L'URL suit la fiche falaise ouverte ---
-// Format : ?falaise=<clé>, celui du bouton « Partager » (actions-fiche.js) et
-// de ouvrirLienProfond. ?pratique= et le hash sont conservés.
+// Format : ?falaise=<slug> (slugFalaise, donnees.js), celui du bouton
+// « Partager » (actions-fiche.js). Les liens déjà partagés avec l'ancienne clé
+// nom::secteur restent valables : voir cleDepuisParametre. ?pratique= et le
+// hash sont conservés.
 // Toutes les ouvertures et fermetures passent par suivrePopup, panneau desktop
 // compris (façade). La synchro lit l'état réel (DOM) dans une micro-tâche : une
 // fermeture suivie d'une ouverture dans le même tick (changer de fiche sur
@@ -81,6 +83,17 @@ function cleFicheFalaiseOuverte() {
   return cle && etat.index.get(cle)?.cat === 'falaise' ? cle : null;
 }
 
+// Clé d'entrée désignée par la valeur de ?falaise=, ou null. Le slug passe en
+// premier ; sinon l'ancienne clé nom::secteur (liens déjà partagés, et aussi
+// parkings et gîtes, comme avant). Un test statique garantit qu'aucun slug n'est
+// égal à une clé : l'ordre ne peut pas rendre un lien ambigu.
+function cleDepuisParametre(valeur) {
+  if (!valeur) return null;
+  const parSlug = etat.entries.find((en) => en.cat === 'falaise' && en.slug === valeur);
+  if (parSlug) return parSlug.cle;
+  return etat.index.has(valeur) ? valeur : null;
+}
+
 function planifierSynchroUrlFiche() {
   if (synchroUrlPlanifiee) return;
   synchroUrlPlanifiee = true;
@@ -90,9 +103,12 @@ function planifierSynchroUrlFiche() {
 function synchroniserUrlFiche() {
   synchroUrlPlanifiee = false;
   if (rejeuEnCours) return;
-  const voulu = cleFicheFalaiseOuverte();
+  const cleOuverte = cleFicheFalaiseOuverte();
+  const voulu = cleOuverte ? (etat.index.get(cleOuverte).slug || cleOuverte) : null;
   const url = new URL(location.href);
   const actuel = url.searchParams.get('falaise');
+  // Une ancienne clé dans l'URL est différente du slug voulu : elle est réécrite
+  // en slug par replaceState (actuel non vide), sans nouvelle entrée.
   if (voulu === actuel) return;
   if (voulu) url.searchParams.set('falaise', voulu);
   else url.searchParams.delete('falaise');
@@ -110,7 +126,7 @@ function synchroniserUrlFiche() {
 function rejouerUrlFiche() {
   rejeuEnCours = true;
   try {
-    const cle = new URLSearchParams(location.search).get('falaise');
+    const cle = cleDepuisParametre(new URLSearchParams(location.search).get('falaise'));
     if (cle && etat.index.get(cle)?.cat === 'falaise') {
       if (cle !== cleFicheFalaiseOuverte()) allerVers(cle);
     } else {
@@ -256,14 +272,15 @@ function allerVers(cle, origineCle, conserverRecherche) {
   }
 }
 
-// Lien profond (?falaise=<cle>, produit par le bouton « Partager » — voir
-// actions-fiche.js) : ouvre directement la fiche d'une falaise précise au
-// chargement, en réutilisant allerVers (même mécanique que "Voir" après une
-// recherche, pas de code de navigation en double). Clé absente ou inconnue :
-// comportement normal, inchangé.
+// Lien profond (?falaise=<slug> ou ancienne clé, voir cleDepuisParametre ;
+// produit par le bouton « Partager » — voir actions-fiche.js) : ouvre
+// directement la fiche d'une falaise précise au chargement, en réutilisant
+// allerVers (même mécanique que "Voir" après une recherche, pas de code de
+// navigation en double). Valeur absente ou inconnue : comportement normal,
+// inchangé.
 export function ouvrirLienProfond() {
-  const cle = new URLSearchParams(location.search).get('falaise');
-  if (cle && etat.index.has(cle)) allerVers(cle);
+  const cle = cleDepuisParametre(new URLSearchParams(location.search).get('falaise'));
+  if (cle) allerVers(cle);
 }
 
 // Cadre sur l'étendue d'un site — pas de popup (ce n'est pas une entité
@@ -514,5 +531,6 @@ export function cablerNavigation() {
     ecrireFicheReduite: (v) => { etat.ficheReduite = v; },
     popupCourante: () => etat.popupOuverte,
     allerVers,
+    slugDe: (cle) => etat.index.get(cle)?.slug,
   });
 }

@@ -11,6 +11,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
+import { slugFalaise } from '../assets/js/donnees.js';
 import { demarrerServeur } from './serveur.js';
 import {
   REPERES, CHEMIN_SORTIE, trouverLieux,
@@ -1400,14 +1401,18 @@ describe('Fiche falaise', () => {
 // où on l'attendait.
 describe('Navigation directe', () => {
   // Le lien produit par « Partager » est la façon dont un secteur circule
-  // dans le club. L'URL n'est pas fabriquée par le test : on reprend celle
-  // que le bouton construirait vraiment, sinon on ne testerait que sa propre
-  // idée du format.
+  // dans le club. L'URL n'est pas fabriquée par le test : on relève celle que
+  // le bouton transmet réellement à navigator.share (remplacé par un espion),
+  // sinon on ne testerait que sa propre idée du format.
   test('un lien partagé rouvre la fiche de la bonne falaise', { timeout: 90000 }, async () => {
     const { contexte, page } = await nouveauContexte(navigateur);
     let lien;
     let nomAttendu;
+    let slugAttendu;
     try {
+      await page.addInitScript(() => {
+        navigator.share = (donnees) => { window.__lienPartage = donnees.url; return Promise.resolve(); };
+      });
       await exposerCarte(page);
       await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
       await attendreCarte(page);
@@ -1415,13 +1420,17 @@ describe('Navigation directe', () => {
 
       const partage = await page.evaluate(() => {
         const btn = document.querySelector('.popup .btn-partager');
-        return btn && {
-          requete: `?falaise=${encodeURIComponent(btn.dataset.cle)}`,
-          nom: document.querySelector('.popup h3')?.textContent,
-        };
+        if (!btn) return null;
+        btn.click();
+        return { nom: document.querySelector('.popup h3')?.textContent, cle: btn.dataset.cle, url: window.__lienPartage };
       });
       assert.ok(partage, 'Pas de bouton « Partager » dans la fiche');
-      lien = CHEMIN_SORTIE + partage.requete;
+      assert.ok(partage.url, 'Le bouton « Partager » n’a rien transmis à navigator.share');
+      const [nom, secteur] = partage.cle.split('::');
+      slugAttendu = slugFalaise(nom, secteur);
+      assert.equal(new URL(partage.url).searchParams.get('falaise'), slugAttendu,
+        'Le lien partagé doit porter le slug, pas la clé nom::secteur');
+      lien = new URL(partage.url).pathname + new URL(partage.url).search;
       nomAttendu = partage.nom;
     } finally {
       await contexte.close();
@@ -2511,16 +2520,21 @@ describe('Historique des fiches (?falaise=)', () => {
   ];
   const FICHE = '#panneau-falaise.ouvert .popup, .maplibregl-popup .popup';
 
-  const lire = (page) => page.evaluate((sel) => {
-    const fiche = document.querySelector(sel);
-    return {
-      cle: new URLSearchParams(location.search).get('falaise'),
-      search: location.search,
-      entrees: history.length,
-      cleFiche: fiche ? fiche.dataset.cle : null,
-      titre: fiche ? (fiche.querySelector('h3') || {}).textContent || null : null,
-    };
-  }, FICHE);
+  const lire = async (page) => {
+    const lu = await page.evaluate((sel) => {
+      const fiche = document.querySelector(sel);
+      return {
+        cle: new URLSearchParams(location.search).get('falaise'),
+        search: location.search,
+        entrees: history.length,
+        cleFiche: fiche ? fiche.dataset.cle : null,
+        titre: fiche ? (fiche.querySelector('h3') || {}).textContent || null : null,
+      };
+    }, FICHE);
+    // L'URL porte le slug : celui qu'on attend se déduit de la clé de la fiche
+    // affichée, avec la vraie fonction du site.
+    return { ...lu, slugFiche: lu.cleFiche ? slugFalaise(...lu.cleFiche.split('::')) : null };
+  };
   const attendreFiche = (page, ouverte) => page.waitForFunction(
     ([sel, voulue]) => Boolean(document.querySelector(sel)) === voulue, [FICHE, ouverte], { timeout: 10000 });
   const attendreCleDifferente = (page, ancienne) => page.waitForFunction(
@@ -2545,7 +2559,7 @@ describe('Historique des fiches (?falaise=)', () => {
         await ouvrirFalaise(page, REPERES.laTour);
         const ouverte = await lire(page);
         assert.ok(ouverte.cleFiche, "La fiche ne s'est pas ouverte");
-        assert.equal(ouverte.cle, ouverte.cleFiche, "L'URL ne porte pas la clé de la fiche ouverte");
+        assert.equal(ouverte.cle, ouverte.slugFiche, "L'URL ne porte pas le slug de la fiche ouverte");
         assert.equal(ouverte.entrees, avant.entrees + 1, "L'ouverture doit ajouter exactement une entrée d'historique");
 
         await page.goBack();
@@ -2574,7 +2588,7 @@ describe('Historique des fiches (?falaise=)', () => {
         await attendreCleDifferente(page, a.cle);
         const b = await lire(page);
         assert.notEqual(b.cle, a.cle, "L'URL n'a pas suivi la nouvelle fiche");
-        assert.equal(b.cle, b.cleFiche, 'URL et fiche affichée divergent');
+        assert.equal(b.cle, b.slugFiche, 'URL et fiche affichée divergent');
         assert.equal(b.entrees, a.entrees, "Changer de fiche ne doit pas ajouter d'entrée");
 
         // Fermeture à la croix : l'URL perd ?falaise= sans nouvelle entrée.
@@ -2600,19 +2614,20 @@ describe('Historique des fiches (?falaise=)', () => {
     });
   }
 
-  test("un lien direct ouvre la fiche sans ajouter d'entrée", { timeout: 120000 }, async () => {
-    // La clé vient d'une vraie fiche, pas d'un format reconstruit par le test.
+  test("un lien direct par slug ouvre la fiche sans ajouter d'entrée", { timeout: 120000 }, async () => {
+    // Le slug vient d'une vraie fiche (ce que l'URL porte après ouverture), pas
+    // d'un format reconstruit par le test.
     const premier = await demarrer({});
-    let cle;
+    let slug;
     try {
       await ouvrirFalaise(premier.page, REPERES.laTour);
-      cle = (await lire(premier.page)).cle;
+      slug = (await lire(premier.page)).cle;
     } finally {
       await premier.contexte.close();
     }
-    assert.ok(cle, 'Pas de clé relevée');
+    assert.match(slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `Le slug relevé est mal formé : ${slug}`);
 
-    const { contexte, page, erreurs } = await nouveauContexte(navigateur);
+    const { contexte, page } = await nouveauContexte(navigateur);
     try {
       await exposerCarte(page);
       await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
@@ -2620,14 +2635,54 @@ describe('Historique des fiches (?falaise=)', () => {
       const reference = (await lire(page)).entrees;
 
       const lien = await contexte.newPage();
-      await lien.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(cle)}`, { waitUntil: 'domcontentloaded' });
+      const erreursLien = [];
+      lien.on('pageerror', (e) => erreursLien.push(e.message));
+      await lien.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(slug)}`, { waitUntil: 'domcontentloaded' });
       await attendreFiche(lien, true);
       await lien.waitForTimeout(500);
       const ouverte = await lire(lien);
-      assert.equal(ouverte.cleFiche, cle, "Le lien n'ouvre pas la bonne fiche");
-      assert.equal(ouverte.cle, cle, "L'URL du lien a été réécrite");
+      assert.equal(ouverte.slugFiche, slug, "Le lien n'ouvre pas la bonne fiche");
+      assert.equal(ouverte.cle, slug, "L'URL du lien a été réécrite");
       assert.equal(ouverte.entrees, reference, "Un lien direct ne doit pas ajouter d'entrée");
-      assert.deepEqual(erreurs, [], 'Erreurs JavaScript détectées');
+      assert.deepEqual(erreursLien, [], 'Erreurs JavaScript détectées');
+    } finally {
+      await contexte.close();
+    }
+  });
+
+  test("une ancienne clé nom::secteur ouvre la fiche, puis l'URL est réécrite avec le slug", { timeout: 120000 }, async () => {
+    const premier = await demarrer({});
+    let ancienne;
+    let slug;
+    try {
+      await ouvrirFalaise(premier.page, REPERES.laTour);
+      const lu = await lire(premier.page);
+      ancienne = lu.cleFiche;
+      slug = lu.slugFiche;
+    } finally {
+      await premier.contexte.close();
+    }
+    assert.ok(ancienne.includes('::'), 'Le repère doit avoir une clé de la forme nom::secteur');
+    assert.notEqual(ancienne, slug);
+
+    const { contexte, page } = await nouveauContexte(navigateur);
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+      const reference = (await lire(page)).entrees;
+
+      const lien = await contexte.newPage();
+      const erreursLien = [];
+      lien.on('pageerror', (e) => erreursLien.push(e.message));
+      await lien.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(ancienne)}`, { waitUntil: 'domcontentloaded' });
+      await attendreFiche(lien, true);
+      await lien.waitForFunction((s) => new URLSearchParams(location.search).get('falaise') === s, slug, { timeout: 10000 });
+      const ouverte = await lire(lien);
+      assert.equal(ouverte.cleFiche, ancienne, "L'ancienne clé n'ouvre pas la bonne fiche");
+      assert.equal(ouverte.cle, slug, "L'URL n'a pas été réécrite avec le slug");
+      assert.equal(ouverte.entrees, reference, "La réécriture ne doit pas ajouter d'entrée");
+      assert.deepEqual(erreursLien, [], 'Erreurs JavaScript détectées');
     } finally {
       await contexte.close();
     }
@@ -2642,7 +2697,7 @@ describe('Historique des fiches (?falaise=)', () => {
       await ouvrirFalaise(page, REPERES.lesRoches);
       await attendreFiche(page, true);
       const ouverte = await lire(page);
-      assert.equal(ouverte.cle, ouverte.cleFiche, "La fiche ouverte après une clé inconnue n'est pas dans l'URL");
+      assert.equal(ouverte.cle, ouverte.slugFiche, "La fiche ouverte après une clé inconnue n'est pas dans l'URL");
       assert.deepEqual(erreurs, [], 'Erreurs JavaScript détectées');
     } finally {
       await contexte.close();
@@ -2656,7 +2711,7 @@ describe('Historique des fiches (?falaise=)', () => {
       const ouverte = await lire(page);
       const params = new URLSearchParams(ouverte.search);
       assert.equal(params.get('pratique'), 'sportive', "?pratique= perdu à l'ouverture");
-      assert.equal(params.get('falaise'), ouverte.cleFiche);
+      assert.equal(params.get('falaise'), ouverte.slugFiche);
 
       await cliquer(page, '.panneau-falaise-fermer');
       await attendreFiche(page, false);
@@ -2684,7 +2739,7 @@ describe('Historique des fiches (?falaise=)', () => {
       await page.waitForTimeout(1500);
       const apres = await lire(page);
       assert.equal(apres.cle, ouverte.cle, "Après une rafale, l'URL ne désigne plus la même fiche");
-      assert.equal(apres.cleFiche, apres.cle, 'URL et fiche affichée divergent après la rafale');
+      assert.equal(apres.slugFiche, apres.cle, 'URL et fiche affichée divergent après la rafale');
       assert.equal(apres.entrees, ouverte.entrees, "La rafale a modifié l'historique");
       assert.deepEqual(erreurs, [], 'Erreurs JavaScript détectées');
     } finally {
