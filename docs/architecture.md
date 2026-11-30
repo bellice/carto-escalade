@@ -364,3 +364,16 @@ masqué quand elle est ouverte : la feuille de la fiche occupe le bas de l'écra
 (375×667 : feuille en y 367–667, crédit en y 633–657). Comportement attendu. Le
 crédit réapparaît dès qu'on ferme la fiche. Mesuré sur le site publié en
 émulation mobile ; le cas desktop (panneau à droite) n'a pas été mesuré.
+
+### Tableau des voies : déjà une grille, subgrid écarté
+
+Le tableau des voies est déjà une grille CSS alignée : `<ul class="detail-voies-liste">`
+en `display: grid`, chaque `<li>` en `display: contents`. Mesuré sur La Tour
+(28 voies, desktop 1280 et mobile 375) : une seule position horizontale par
+colonne sur toutes les lignes, aucun débordement à 375 px. Un passage à subgrid
+n'apporterait pas de gain d'alignement, et les commentaires de `detail-voies.css`
+documentent plusieurs bugs visuels passés.
+
+À revisiter si Safari réel montre que les `<li>` perdent leur rôle :
+`display: contents` a eu des défauts sur VoiceOver et Safari. Dans Chromium,
+l'arbre d'accessibilité garde `list` et `listitem`.
