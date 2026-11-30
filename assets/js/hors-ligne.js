@@ -26,7 +26,7 @@
 const ZOOM_MIN = 9;
 const ZOOM_MAX = 14;   // = maxzoom de la source ; au-delà MapLibre sur-zoome
 const MARGE_TUILES = 1; // anneau autour de chaque point (1 => carré 3x3)
-const PARALLELE = 6;    // requêtes simultanées : assez pour saturer une ligne, assez peu pour ne pas se faire limiter
+const PARALLELE = 4;    // requêtes simultanées : maximum toléré par OpenFreeMap pour un téléchargement hors-ligne (openfreemap.org/tos)
 const CLE_STOCKAGE = 'preparation-hors-ligne';
 // Part minimale de tuiles réellement obtenues en dessous de laquelle on refuse
 // d'appeler ça une préparation. Le module tolère volontairement le partiel
