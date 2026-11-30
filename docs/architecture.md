@@ -356,3 +356,11 @@ falaise ouverte) n'ont ouvert aucune popup, et aucun test ne couvre ce cas.
 D'après le code (`marqueurs.js`, ouverture d'une popup de marqueur), sur mobile
 la fiche falaise se ferme et `?falaise=` devrait disparaître ; sur desktop le
 panneau reste ouvert et l'URL ne devrait pas changer.
+
+### Crédit OSM masqué quand une fiche est ouverte (mobile)
+
+Sur mobile, le crédit OpenStreetMap est visible quand la fiche est fermée, et
+masqué quand elle est ouverte : la feuille de la fiche occupe le bas de l'écran
+(375×667 : feuille en y 367–667, crédit en y 633–657). Comportement attendu. Le
+crédit réapparaît dès qu'on ferme la fiche. Mesuré sur le site publié en
+émulation mobile ; le cas desktop (panneau à droite) n'a pas été mesuré.
