@@ -327,3 +327,14 @@ autre fiche », l'historique contient donc deux entrées identiques sans fiche
 l'une derrière l'autre : il faut appuyer deux fois sur retour pour quitter la
 page. Revenir en arrière avec `history.back()` à la fermeture l'éviterait, au
 prix d'un `popstate` de plus à gérer.
+
+### Popups parking et gîte : comportement non vérifié
+
+Ouvrir une popup parking ou gîte ne touche pas `?falaise=` par construction :
+`cleFicheFalaiseOuverte` ne compte que les fiches falaise. Ce qui arrive à l'URL
+quand une popup parking s'ouvre pendant qu'une fiche falaise est affichée n'a pas
+été observé. Les essais en navigateur (clic sur un marqueur parking, fiche
+falaise ouverte) n'ont ouvert aucune popup, et aucun test ne couvre ce cas.
+D'après le code (`marqueurs.js`, ouverture d'une popup de marqueur), sur mobile
+la fiche falaise se ferme et `?falaise=` devrait disparaître ; sur desktop le
+panneau reste ouvert et l'URL ne devrait pas changer.
