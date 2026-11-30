@@ -255,3 +255,22 @@ Conclusion. En HTTP, Chromium et Firefox ne reçoivent aucun octet de corps à l
 2e visite ; en HTTPS auto-signé, Chromium en reçoit 541 Ko. La différence vient
 du certificat. Les lignes WebKit relèvent du point 2 et ne se lisent pas comme
 Safari.
+
+## Limites connues
+
+### Crédit OSM et pilule « Carte | Filtres » à 320 px
+
+Sous 641 px, le crédit OpenStreetMap s'affiche déplié à l'arrivée, en bas à
+droite, à 10 px du bord (24 px de haut sur une ligne). La pilule « Carte |
+Filtres » est relevée à `bottom: 38px` pour le laisser libre : 34 px de crédit
+plus 4 px d'air. Trois valeurs bougent ensemble : `.bascule-vue` (38),
+`.legende-cercles` (90 = 38 + 44 + 8) et le panneau Filtres (98 = 38 + 44 + 16).
+
+Mesuré à 375×667, 375×812 et 430×932 : aucun recouvrement, légende comprise
+(y compris forcée à son plafond de 280 px).
+
+À 320 px, le crédit passe sur deux lignes (44 px de haut) et recouvre encore de
+16 px le haut de la pilule (34 px avant le relèvement). Le crédit reste
+lisible en grande partie et se replie au premier glissement. Écran minoritaire,
+accepté. Le supprimer demanderait de relever la pilule d'environ 20 px de plus
+(58 au lieu de 38) sur tous les mobiles.

@@ -59,7 +59,7 @@
   .bascule-vue {
     display: flex;
     position: absolute;
-    bottom: 20px;
+    bottom: 38px; /* 34 (crédit OSM déplié : 10 de marge + 24 de haut) + 4 d'air */
     left: 12px;
     z-index: 10;
     gap: 6px;
@@ -89,8 +89,8 @@
      l'en-tête visible (top:var(--hauteur-entete)) — même idiome que #map/
      #panneau-falaise (top+bottom ancrés). Pas de hauteur variable en dvh
      comme la feuille de fiche : ce panneau occupe toujours EXACTEMENT le
-     même espace, jamais une hauteur partielle. bottom:80px réserve la place
-     de .bascule-vue qui flotte par-dessus (20 de décalage + 44 de haut + 16
+     même espace, jamais une hauteur partielle. bottom:98px réserve la place
+     de .bascule-vue qui flotte par-dessus (38 de décalage + 44 de haut + 16
      d'air). */
   body.mode-filtres #panneau-lateral {
     display: flex;
@@ -98,7 +98,7 @@
     position: absolute;
     top: var(--hauteur-entete);
     left: 0; right: 0;
-    bottom: 80px;
+    bottom: 98px;
     z-index: 12;
     overflow-y: auto;
     background: var(--paper);

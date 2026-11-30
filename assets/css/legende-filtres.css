@@ -33,7 +33,7 @@
    dessous (mode cotation + Ensoleillement, petit écran). */
 .legende-cercles {
   position: fixed;
-  bottom: 72px; /* 20 (décalage pilule) + 44 (sa hauteur) + 8 (air) */
+  bottom: 90px; /* 38 (décalage pilule) + 44 (sa hauteur) + 8 (air) */
   left: 12px;
   z-index: 10;
   display: flex;
