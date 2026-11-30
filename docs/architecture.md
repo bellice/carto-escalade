@@ -164,6 +164,39 @@ toutes les largeurs sans chevauchement. Le test statique exige 640 pour tout
 concerné. Changer le seuil oblige à modifier toutes les lignes du tableau, le
 commentaire de `tokens.css` et ce test.
 
+## URL des fiches falaise
+
+Ouvrir une fiche falaise (panneau desktop ou feuille mobile) met
+`?falaise=<clé>` dans l'URL. Le bouton retour ferme la fiche, le bouton avant
+la rouvre. Le code est dans `navigation.js` : `suivrePopup`,
+`synchroniserUrlFiche` et `rejouerUrlFiche`.
+
+**Format.** `?falaise=<clé>`, le même que celui du bouton « Partager »
+(`actions-fiche.js`) et que lit `ouvrirLienProfond`. La clé est `nom::secteur`
+quand le secteur diffère du nom, sinon `nom` (`cleFalaise`, `donnees.js`). Des
+noms se répètent (18 en double dans la Drôme), donc un slug tiré du nom seul
+serait ambigu. Les données n'ont ni slug ni identifiant : un
+`#falaise=<slug>` aurait demandé d'en générer un dans les quatre
+`data.geojson` et créé un second format pour la même chose. `?pratique=` et le
+hash sont conservés.
+
+**Règles d'historique.**
+- `pushState` une seule fois, en passant de « aucune fiche » à « une fiche ».
+- `replaceState` pour changer de fiche et pour fermer : aucune entrée
+  supplémentaire.
+- Un lien direct n'ajoute rien : l'entrée de chargement porte déjà la clé.
+- Toutes les ouvertures et fermetures passent par `suivrePopup`, façade du
+  panneau comprise. La synchro lit l'état réel (DOM) dans une micro-tâche, donc
+  fermer puis ouvrir dans le même tick (changer de fiche sur mobile, lien croisé)
+  ne produit qu'un `replaceState`.
+- Au `popstate`, l'URL fait foi : `rejouerUrlFiche` ouvre ou ferme la fiche et
+  coupe la synchro le temps de s'exécuter, ce qui évite la boucle
+  `popstate` → ouverture → `pushState`.
+- Une clé inconnue n'ouvre rien. L'URL la garde jusqu'à la prochaine ouverture
+  ou fermeture d'une fiche.
+- Un échec de l'API History (quota de Safari, contexte sans History) est
+  ignoré : la fiche reste ouverte, sans lien à jour.
+
 ## Limites de mesure
 
 Notes sur les mesures de cache et de réseau faites en local. Elles évitent de
@@ -274,3 +307,23 @@ Mesuré à 375×667, 375×812 et 430×932 : aucun recouvrement, légende compris
 lisible en grande partie et se replie au premier glissement. Écran minoritaire,
 accepté. Le supprimer demanderait de relever la pilule d'environ 20 px de plus
 (58 au lieu de 38) sur tous les mobiles.
+
+### Seules les fiches falaise ont un lien profond
+
+Les parkings et les gîtes s'ouvrent par un autre chemin (`marker.togglePopup`,
+popup attachée au marqueur) et ne passent pas par `?falaise=`.
+
+### Renommer une falaise casse les anciens liens
+
+La clé est faite de textes (`nom::secteur`). Changer le nom ou le secteur d'une
+falaise dans les données invalide les liens déjà partagés : la page s'ouvre
+sans fiche. C'était déjà vrai pour le bouton « Partager ».
+
+### Fermer une fiche laisse une entrée sans fiche
+
+La fermeture à la croix, à Échap ou au clic sur la carte réécrit l'entrée
+courante sans `?falaise=` (`replaceState`). Après « ouvrir, fermer, rouvrir une
+autre fiche », l'historique contient donc deux entrées identiques sans fiche
+l'une derrière l'autre : il faut appuyer deux fois sur retour pour quitter la
+page. Revenir en arrière avec `history.back()` à la fermeture l'éviterait, au
+prix d'un `popstate` de plus à gérer.

@@ -56,7 +56,70 @@ const panneauFalaiseOuvert = () => estDesktop() && document.getElementById('pann
 
 export function suivrePopup(popup, ouverte) {
   etat.popupOuverte = ouverte ? popup : (etat.popupOuverte === popup ? null : etat.popupOuverte);
+  planifierSynchroUrlFiche();
   return etat.popupOuverte;
+}
+
+// --- L'URL suit la fiche falaise ouverte ---
+// Format : ?falaise=<clé>, celui du bouton « Partager » (actions-fiche.js) et
+// de ouvrirLienProfond. ?pratique= et le hash sont conservés.
+// Toutes les ouvertures et fermetures passent par suivrePopup, panneau desktop
+// compris (façade). La synchro lit l'état réel (DOM) dans une micro-tâche : une
+// fermeture suivie d'une ouverture dans le même tick (changer de fiche sur
+// mobile, lien croisé) ne laisse que la fiche finale, donc un seul replaceState.
+// pushState seulement en passant de « aucune fiche » à « une fiche » : le
+// bouton retour ferme la fiche, sans empiler une entrée par falaise visitée.
+let synchroUrlPlanifiee = false;
+let rejeuEnCours = false; // popstate en cours : l'URL est déjà la bonne
+
+// Clé de la fiche FALAISE affichée (panneau desktop ou popup mobile), ou null.
+// Une popup parking/gîte ouverte par-dessus le panneau ne compte pas.
+function cleFicheFalaiseOuverte() {
+  const el = (panneauFalaiseOuvert() && document.querySelector('#panneau-falaise .popup'))
+    || popupElementCourant();
+  const cle = el?.dataset.cle;
+  return cle && etat.index.get(cle)?.cat === 'falaise' ? cle : null;
+}
+
+function planifierSynchroUrlFiche() {
+  if (synchroUrlPlanifiee) return;
+  synchroUrlPlanifiee = true;
+  queueMicrotask(synchroniserUrlFiche);
+}
+
+function synchroniserUrlFiche() {
+  synchroUrlPlanifiee = false;
+  if (rejeuEnCours) return;
+  const voulu = cleFicheFalaiseOuverte();
+  const url = new URL(location.href);
+  const actuel = url.searchParams.get('falaise');
+  if (voulu === actuel) return;
+  if (voulu) url.searchParams.set('falaise', voulu);
+  else url.searchParams.delete('falaise');
+  const cible = url.pathname + url.search + url.hash;
+  try {
+    if (voulu && !actuel) history.pushState(null, '', cible);
+    else history.replaceState(history.state, '', cible);
+  } catch { /* pas de History API, ou quota de Safari : la fiche reste ouverte, sans lien à jour */ }
+}
+
+// Retour/avant : l'URL fait foi. La fiche demandée s'ouvre via allerVers
+// (clé inconnue ou non falaise : rien d'ouvert), sinon les fiches se ferment.
+// rejeuEnCours retombe après les micro-tâches planifiées par suivrePopup, qui
+// sinon réécriraient l'URL qu'on vient de rejouer.
+function rejouerUrlFiche() {
+  rejeuEnCours = true;
+  try {
+    const cle = new URLSearchParams(location.search).get('falaise');
+    if (cle && etat.index.get(cle)?.cat === 'falaise') {
+      if (cle !== cleFicheFalaiseOuverte()) allerVers(cle);
+    } else {
+      if (etat.popupOuverte && !etat.popupOuverte.estPanneauFalaise) etat.popupOuverte.remove();
+      if (panneauFalaiseOuvert()) fermerPanneauFalaise(etat.map, ctxPanneau);
+    }
+  } finally {
+    queueMicrotask(() => { rejeuEnCours = false; });
+  }
 }
 
 // Élément .popup actuellement affiché, qu'il vive dans une popup flottante
@@ -414,6 +477,7 @@ export function cablerClicCarte() {
 }
 
 export function cablerNavigation() {
+  window.addEventListener('popstate', rejouerUrlFiche);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       // Échap ferme d'abord le NIVEAU LE PLUS PROFOND, comme "← Retour"/la
