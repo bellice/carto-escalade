@@ -16,6 +16,7 @@ import { construire, retirerCommentairesJS } from '../outils/construire-site.js'
 import {
   STYLES, deriverStyles, estDuStyle, valeurSelection, estFalaiseVideDansMode, statsSelection,
   compterCroiseDansFourchette, cotationVersValeur, approximerCotation, libelleFalaise,
+  cleFalaise, slugFalaise, slugsFalaises,
 } from '../assets/js/donnees.js';
 import { popupFalaise } from '../assets/js/popups.js';
 import { construireHistogramme } from '../assets/js/histogramme.js';
@@ -1592,4 +1593,51 @@ describe('Service worker : les lieux', () => {
       `Lieux publiés mais absents de la liste de l'accueil : ${orphelins.join(', ')} — ` +
       'personne ne peut y arriver autrement qu\'en devinant l\'URL.');
   });
+});
+
+describe('Slugs des falaises', () => {
+  test('slugFalaise : accents, apostrophes, secteur identique au nom, ligatures, vide', () => {
+    assert.equal(slugFalaise('Les Auberts', 'Mascarade'), 'les-auberts-mascarade');
+    assert.equal(slugFalaise('Dèvers à Mauk', undefined), 'devers-a-mauk');
+    assert.equal(slugFalaise('Pen-Hir', 'Toon’s land'), 'pen-hir-toon-s-land');
+    // Même règle que cleFalaise : un secteur égal au nom n'ajoute rien.
+    assert.equal(slugFalaise('Les Roches', 'Les Roches'), 'les-roches');
+    assert.equal(slugFalaise('Cœur d’Œuvre', null), 'coeur-d-oeuvre');
+    assert.equal(slugFalaise('  --Éperon (nord)--  ', ''), 'eperon-nord');
+    assert.equal(slugFalaise('!!!', null), 'falaise', 'un slug ne doit jamais être vide');
+  });
+
+  test('slugsFalaises : collisions résolues par suffixe, ordre alphabétique des clés, sans dépendre de l\'ordre d\'entrée', () => {
+    const a = { nom: 'A b' };
+    const b = { nom: 'a-b' };
+    const c = { nom: 'a-b', secteur: 'x' }; // base différente : 'a-b-x'
+    assert.deepEqual(slugsFalaises([a, b, c]), ['a-b', 'a-b-2', 'a-b-x']);
+    // Ordre d'entrée inversé : chaque falaise garde le même slug.
+    assert.deepEqual(slugsFalaises([c, b, a]), ['a-b-x', 'a-b-2', 'a-b']);
+  });
+
+  test('slugsFalaises : un suffixe ne prend jamais le slug propre d\'une autre falaise', () => {
+    // 'A' et 'a' partagent la base 'a' ; 'a-2' existe déjà en propre.
+    const slugs = slugsFalaises([{ nom: 'a' }, { nom: 'A' }, { nom: 'a-2' }]);
+    assert.equal(slugs[2], 'a-2', 'la falaise « a-2 » a perdu son propre slug');
+    assert.equal(new Set(slugs).size, 3, `slugs en double : ${slugs}`);
+  });
+
+  for (const lieu of LIEUX) {
+    test(`${lieu} : slugs uniques, non vides, bien formés, et jamais égaux à une clé existante`, async () => {
+      const geo = JSON.parse(await lire(`${lieu}/data.geojson`));
+      const falaises = geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
+      const slugs = slugsFalaises(falaises);
+      assert.equal(slugs.length, falaises.length);
+      assert.equal(new Set(slugs).size, slugs.length, `${lieu} : slugs en double`);
+      for (const slug of slugs) {
+        assert.match(slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${lieu} : slug mal formé « ${slug} »`);
+      }
+      // Le lien accepte slug ET ancienne clé : un slug égal à la clé d'une autre
+      // entrée (falaise, parking, gîte) rendrait le lien ambigu.
+      const cles = new Set(geo.features.map((f) => (f.properties.categorie === 'falaise' ? cleFalaise(f.properties) : f.properties.nom)));
+      const ambigus = slugs.filter((s) => cles.has(s));
+      assert.deepEqual(ambigus, [], `${lieu} : slug égal à une clé existante`);
+    });
+  }
 });

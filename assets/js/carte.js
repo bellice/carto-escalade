@@ -4,7 +4,7 @@
 
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
 import {
-  calculerMaxima, calculerTempsDepuisGite, indexerParkingInfos, indexerSources,
+  calculerMaxima, calculerTempsDepuisGite, indexerParkingInfos, indexerSources, slugsFalaises,
 } from './donnees.js';
 import { ZOOM_SIMPLIFICATION, ZOOM_VUE_ENSEMBLE_MAX, etat } from './etat.js';
 import { addMarker, cablerFermetureManuellePanneau } from './marqueurs.js';
@@ -70,6 +70,10 @@ function construireEntrees(geojson) {
       etat.entriesParSite.get(site).push(entree);
     }
   });
+  // Après la boucle : un slug se décide sur l'ensemble des falaises du lieu
+  // (collisions), pas une entrée à la fois.
+  const falaises = etat.entries.filter((en) => en.cat === 'falaise');
+  slugsFalaises(falaises.map((en) => en.p)).forEach((slug, i) => { falaises[i].slug = slug; });
   return tempsDepuisGite;
 }
 

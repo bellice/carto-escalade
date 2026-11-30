@@ -18,6 +18,58 @@ export function cleFalaise(p) {
   return s ? `${p.nom}::${s}` : p.nom;
 }
 
+// Identifiant d'URL lisible d'une falaise : nom, suivi du secteur quand il se
+// distingue (même règle que cleFalaise), sans accents, en minuscules, séparé par
+// des tirets. Calculé ici à partir des données et non stocké dedans :
+// data.geojson est généré par un autre dépôt (escalade/scripts/export_geojson.py).
+// Le slug dépend du texte du nom et du secteur, comme la clé : renommer une
+// falaise change son slug.
+const LIGATURES = { œ: 'oe', Œ: 'oe', æ: 'ae', Æ: 'ae', ß: 'ss', ø: 'o', Ø: 'o' };
+export function slugFalaise(nom, secteur) {
+  const s = secteur && secteur !== nom ? secteur : null;
+  const slug = (s ? `${nom} ${s}` : nom)
+    .replace(/[œŒæÆßøØ]/g, (c) => LIGATURES[c])
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'falaise';
+}
+
+// Slugs uniques pour une liste de propriétés de falaises d'un même lieu, dans
+// le même ordre que la liste. Deux falaises au même slug de base : la première
+// dans l'ordre alphabétique de leur clé garde le slug, les suivantes prennent
+// -2, -3... Un suffixe ne prend jamais le slug propre d'une autre falaise.
+// shortcut: l'ordre alphabétique des clés n'est pas stable si une falaise s'ajoute
+// entre deux homonymes ; sans objet tant qu'aucune collision n'existe (0 sur les
+// quatre lieux), à reconsidérer si une collision apparaît dans les données.
+export function slugsFalaises(proprietes) {
+  const lignes = proprietes
+    .map((p, i) => ({ i, cle: cleFalaise(p), base: slugFalaise(p.nom, p.secteur) }))
+    .sort((a, b) => (a.cle < b.cle ? -1 : a.cle > b.cle ? 1 : 0));
+  const parBase = new Map();
+  for (const l of lignes) parBase.set(l.base, (parBase.get(l.base) || 0) + 1);
+  const pris = new Set(lignes.filter((l) => parBase.get(l.base) === 1).map((l) => l.base));
+  const rang = new Map();
+  const slugs = new Array(proprietes.length);
+  for (const { i, base } of lignes) {
+    if (parBase.get(base) === 1) {
+      slugs[i] = base;
+      continue;
+    }
+    let n = rang.get(base) || 0;
+    let slug;
+    do {
+      n += 1;
+      slug = n === 1 ? base : `${base}-${n}`;
+    } while (pris.has(slug));
+    rang.set(base, n);
+    pris.add(slug);
+    slugs[i] = slug;
+  }
+  return slugs;
+}
+
 // Texte affiché pour une falaise (titre de popup sur une ligne, autocomplétion,
 // liens croisés) : "nom" seul, ou "nom · secteur" quand le secteur distingue.
 export function libelleFalaise(p) {
