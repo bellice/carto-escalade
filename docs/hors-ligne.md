@@ -107,13 +107,58 @@ bouton.
 ne prouve pas que les tuiles sont rangées : le navigateur peut vider le cache
 sans toucher à `localStorage`, et un téléchargement lancé sans le service worker
 n'alimente aucun cache. Au montage, après chaque préparation et à la prise de
-contrôle du worker, `hors-ligne.js` compte dans `sorties-escalade-tuiles-v1`
-les tuiles du modèle de fond courant. En dessous de `SEUIL_REUSSITE` (50 %) des
-tuiles visées, le bouton affiche « Préparer », même si l'état dit le contraire.
-Les tuiles d'un autre build ne comptent pas. Si la vérification est impossible
-(API absente, erreur), l'état écrit fait foi. Le modèle est le segment
-`/planet/<build>/` ou, pour la forme actuelle `/backup_planet/<build>/{z}/{x}/{y}`,
-le gabarit entier : le préfixe d'URL se déduit alors en coupant avant `{z}`.
+contrôle du worker, `hors-ligne.js` cherche dans `sorties-escalade-tuiles-v1`
+les tuiles **de ce lieu** (celles que `tuilesPourPoints` calcule pour les points
+de la page) sur le modèle de fond enregistré. En dessous de `SEUIL_REUSSITE`
+(50 %) de ces tuiles, le bouton affiche « Préparer », même si l'état dit le
+contraire. L'état est unique pour tout le site : sans cette limite au lieu,
+préparer la Drôme ferait afficher « Prête » sur la page de Crozon. Les tuiles
+d'un autre build ou d'un autre lieu ne comptent pas. Si la vérification est
+impossible (API absente, erreur, modèle sans gabarit exploitable), l'état écrit
+fait foi. Les URLs se reconstruisent à partir du gabarit entier enregistré
+(`/backup_planet/<build>/{z}/{x}/{y}.pbf`, forme actuelle).
+
+### Zone couverte par « Préparer », et `bounds`
+
+**Aucun `bounds` n'est défini** : ni dans le code du site, ni sur la source
+`openmaptiles` du style `positron`, qui pointe vers la TileJSON
+`https://tiles.openfreemap.org/backup_planet` dont les `bounds` couvrent le
+monde entier (relevé en décembre 2026). Ce qui borne le téléchargement est la
+liste de tuiles de `tuilesPourPoints` : un anneau d'une tuile autour de chaque
+point du lieu (falaises, parkings, gîte), aux zooms 9 à 14. Un `bounds` sur la
+source ne changerait pas cette liste, il ne limite que les tuiles demandées par
+la carte en s'affichant. Il couperait en plus le fond de carte au bord de
+l'emprise des points, alors que la vue initiale la dépasse. Pour ces deux
+raisons aucun `bounds` n'a été ajouté.
+
+Ce que la liste contient, par lieu :
+
+| Lieu | Points | Tuiles | dont hors de l'emprise des points |
+|---|---|---|---|
+| vallee-drome-diois | 145 | 463 | 91 (20 %) |
+| presquile-crozon | 64 | 99 | 67 (68 %) |
+| dentelles-montmirail | 55 | 66 | 55 (83 %) |
+| cassis-ciotat | 117 | 133 | 67 (50 %) |
+
+« Hors de l'emprise » désigne les tuiles qui ne touchent pas le rectangle
+englobant des points. Il y en a par construction : au zoom 9 une tuile mesure
+une cinquantaine de kilomètres, l'anneau déborde donc de 60 à 100 km autour du
+lieu ; aux zooms élevés il reste à 1 ou 2 km. Ces tuiles donnent le contexte
+autour des points, sans elles la carte hors ligne serait blanche dès qu'on
+s'écarte d'un point.
+
+Couverture mesurée côté carte (Chromium, vue initiale, puis les quatre coins de
+la zone atteignable `setMaxBounds` au même zoom) : la vue initiale est dans la
+liste partout, **sauf sur mobile pour la Drôme**. À 390 px de large la carte
+s'ouvre au zoom 7,9 et demande des tuiles z7, que la liste (z9 à z14) ne
+contient pas : elles ne sont en cache que si la page a déjà été affichée en
+ligne sur l'appareil. Parmi les tuiles demandées en tout (vue initiale et quatre
+coins), quelques-unes restent hors liste : 3 sur 15 pour la Drôme sur bureau,
+2 sur 8 aux Dentelles sur bureau, 3 sur 12 à Crozon sur mobile. Un
+test, « Zone du pré-téléchargement », lance une préparation avec des tuiles
+simulées et vérifie que les URLs demandées sont exactement celles de
+`tuilesPourPoints`, toutes à une tuile d'un point du lieu, sur les quatre
+lieux.
 
 Le bouton reste **cliquable une fois la carte préparée** : un nouveau clic
 remet la préparation à jour, et pendant le téléchargement il sert à annuler.

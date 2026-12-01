@@ -173,26 +173,35 @@ function ecrireEtatPreparation(etat) {
   }
 }
 
-// Nombre de tuiles du modèle donné réellement présentes dans Cache Storage.
-// L'état écrit par ecrireEtatPreparation ne prouve pas que les tuiles y sont :
-// le navigateur peut avoir vidé le cache sans toucher à localStorage, et une
-// préparation lancée avant que le service worker contrôle la page télécharge
-// sans rien ranger. Renvoie null quand la vérification est impossible (API
-// absente, erreur, modèle inconnu) : on s'en remet alors à l'état écrit.
+// Tuiles de CE lieu réellement présentes dans Cache Storage, pour le modèle de
+// fond enregistré. L'état écrit par ecrireEtatPreparation ne prouve pas que les
+// tuiles y sont : le navigateur peut avoir vidé le cache sans toucher à
+// localStorage, et une préparation lancée avant que le service worker contrôle
+// la page télécharge sans rien ranger. L'état, lui, est unique pour tout le site
+// : sans la limite au lieu, préparer la Drôme ferait afficher « Prête » sur la
+// page de Crozon. Les tuiles attendues sont celles que tuilesPourPoints
+// calcule pour les points de la page.
 //
-// `modele` est ce que modeleDeGabarit a enregistré : le segment de build quand
-// l'URL a la forme /planet/<build>/, sinon le gabarit entier (c'est le cas de
-// /backup_planet/<build>/{z}/{x}/{y}.pbf, que la regex de modeleDeGabarit ne
-// reconnaît pas). Dans ce second cas le préfixe d'URL s'obtient en coupant
-// avant {z}.
-async function compterTuilesEnCache(modele) {
-  if (!modele || !('caches' in window)) return null;
+// Renvoie { presentes, attendues }, ou null quand la vérification est
+// impossible (API absente, erreur, modèle sans gabarit exploitable) : on s'en
+// remet alors à l'état écrit.
+//
+// `modele` est ce que modeleDeGabarit a enregistré : le gabarit entier pour la
+// forme actuelle, /backup_planet/<build>/{z}/{x}/{y}.pbf, que la regex de
+// modeleDeGabarit ne reconnaît pas (elle ne connaît que /planet/<build>/). Seul
+// le gabarit entier permet de reconstruire les URLs ; un simple segment de
+// build, écrit avant ce changement d'URL, est de toute façon périmé.
+async function compterTuilesDuLieu(modele, points) {
+  if (!modele || !modele.includes('{z}') || !('caches' in window)) return null;
   try {
-    if (!(await caches.has(NOM_CACHE_TUILES))) return 0;
+    const attendues = Array.from(tuilesPourPoints(points), (t) => {
+      const [z, x, y] = t.split('/');
+      return modele.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    });
+    if (!(await caches.has(NOM_CACHE_TUILES))) return { presentes: 0, attendues: attendues.length };
     const cache = await caches.open(NOM_CACHE_TUILES);
-    const finPrefixe = modele.indexOf('{z}');
-    const marque = finPrefixe >= 0 ? modele.slice(0, finPrefixe) : `/planet/${modele}/`;
-    return (await cache.keys()).filter((r) => r.url.includes(marque)).length;
+    const enCache = new Set((await cache.keys()).map((r) => r.url));
+    return { presentes: attendues.filter((u) => enCache.has(u)).length, attendues: attendues.length };
   } catch {
     return null;
   }
@@ -343,17 +352,16 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
   };
 
   // Confronte l'état écrit à Cache Storage : « Prête » exige qu'au moins
-  // SEUIL_REUSSITE des tuiles visées par la préparation, pour le modèle de fond
-  // courant, soient réellement dans le cache. Sinon le bouton redit « Préparer »
-  // même si localStorage affirme le contraire.
+  // SEUIL_REUSSITE des tuiles de CE lieu (celles que préparer télécharge), pour
+  // le modèle de fond enregistré, soient réellement dans le cache. Sinon le
+  // bouton redit « Préparer » même si localStorage affirme le contraire.
   async function verifierCache() {
     const etat = lireEtatPreparation();
     if (!etat) {
       cacheConfirme = false;
     } else {
-      const presentes = await compterTuilesEnCache(etat.modele);
-      cacheConfirme = presentes === null
-        || presentes >= SEUIL_REUSSITE * (etat.nbTuilesVisees || etat.nbTuiles || 1);
+      const releve = await compterTuilesDuLieu(etat.modele, points);
+      cacheConfirme = releve === null || releve.presentes >= SEUIL_REUSSITE * releve.attendues;
     }
     if (!enCours) majLibelle();
   }

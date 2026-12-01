@@ -23,20 +23,35 @@ async function modeleDeBuild(page) {
   });
 }
 
-// Remplit le cache des tuiles du service worker avec `n` fausses tuiles du
-// modèle donné, sans rien télécharger. Vide d'abord le cache.
-async function remplirCacheTuiles(page, modele, n) {
-  await page.evaluate(async ({ mod, nb }) => {
+// Points (falaises, parkings, gîte) d'un lieu, lus dans son data.geojson.
+async function pointsDuLieu(lieu) {
+  const { readFile } = await import('node:fs/promises');
+  const geo = JSON.parse(await readFile(new URL(`../../${lieu}/data.geojson`, import.meta.url), 'utf8'));
+  return geo.features.map((f) => f.geometry.coordinates);
+}
+
+// URLs des tuiles que « Préparer » télécharge pour ce lieu, sur le modèle donné.
+// Même calcul que hors-ligne.js (tuilesPourPoints), pour que le test fabrique
+// exactement ce que la page attend.
+async function urlsDuLieu(modele, lieu) {
+  const { tuilesPourPoints } = await import('../../assets/js/hors-ligne.js');
+  return Array.from(tuilesPourPoints(await pointsDuLieu(lieu)), (t) => {
+    const [z, x, y] = t.split('/');
+    return modele.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  });
+}
+
+// Remplit le cache des tuiles du service worker avec de fausses tuiles à ces
+// URLs, sans rien télécharger. Vide d'abord le cache.
+async function remplirCacheTuiles(page, urls) {
+  await page.evaluate(async (liste) => {
     await caches.delete('sorties-escalade-tuiles-v1');
     const cache = await caches.open('sorties-escalade-tuiles-v1');
-    for (let i = 0; i < nb; i++) {
-      const url = mod.includes('{z}')
-        ? mod.replace('{z}', '14').replace('{x}', String(i)).replace('{y}', '0')
-        : `https://tiles.openfreemap.org/planet/${mod}/14/${i}/0.pbf`;
-      await cache.put(url, new Response('x'));
-    }
-  }, { mod: modele, nb: n });
+    for (const url of liste) await cache.put(url, new Response('x'));
+  }, urls);
 }
+
+const LIEU_REFERENCE = CHEMIN_SORTIE.split('/')[1];
 
 // Même forme de modèle, autre build : ses tuiles ne sont plus servies.
 const autreBuild = (modele) => modele.replace(/\d{8}_\d{6}_\w+/, '19990101_000000_pt');
@@ -339,7 +354,7 @@ describe('Résilience réseau', () => {
             JSON.stringify({ date: new Date().toISOString(), modele: mod, nbTuiles: 463 })), modele);
           // « Prête » exige les tuiles dans Cache Storage (voir le parcours
           // suivant) : on les simule, sans rien télécharger.
-          await remplirCacheTuiles(page, modele, 463);
+          await remplirCacheTuiles(page, await urlsDuLieu(modele, LIEU_REFERENCE));
 
           await page.reload({ waitUntil: 'domcontentloaded' });
           await attendreCarte(page);
@@ -368,7 +383,7 @@ describe('Bouton Préparer : état réel', () => {
   // localStorage dit « préparée », mais le navigateur a pu vider le cache, ou
   // la préparation avoir été lancée avant que le service worker contrôle la
   // page, donc sans rien ranger. « Prête » doit s'appuyer sur Cache Storage.
-  test('« Prête » exige au moins la moitié des tuiles visées dans Cache Storage',
+  test('« Prête » exige au moins la moitié des tuiles du lieu dans Cache Storage',
     { timeout: 150000 }, async () => {
       // Service worker bloqué : c'est le contenu de Cache Storage, posé à la
       // main, qui est la variable du test.
@@ -390,19 +405,30 @@ describe('Bouton Préparer : état réel', () => {
           return page.evaluate(() => document.querySelector('.btn-preparer').textContent);
         };
 
-        await remplirCacheTuiles(page, modele, 0);
+        const attendues = await urlsDuLieu(modele, LIEU_REFERENCE);
+        const moitie = Math.ceil(attendues.length / 2);
+
+        await remplirCacheTuiles(page, []);
         assert.equal(await libelleApres(), 'Préparer', 'État écrit mais cache vide : jamais « Prête »');
 
-        await remplirCacheTuiles(page, modele, 49);
-        assert.equal(await libelleApres(), 'Préparer', '49 tuiles sur 100 : sous le seuil de 50 %');
+        await remplirCacheTuiles(page, attendues.slice(0, moitie - 1));
+        assert.equal(await libelleApres(), 'Préparer',
+          `${moitie - 1} tuiles sur ${attendues.length} : sous le seuil de 50 %`);
 
-        await remplirCacheTuiles(page, modele, 50);
-        assert.equal(await libelleApres(), 'Prête', '50 tuiles sur 100 : seuil atteint');
+        await remplirCacheTuiles(page, attendues.slice(0, moitie));
+        assert.equal(await libelleApres(), 'Prête',
+          `${moitie} tuiles sur ${attendues.length} : seuil atteint`);
 
         // Des tuiles d'un AUTRE modèle de fond ne comptent pas : elles ne
         // sont plus servies.
-        await remplirCacheTuiles(page, autreBuild(modele), 100);
+        await remplirCacheTuiles(page, await urlsDuLieu(autreBuild(modele), LIEU_REFERENCE));
         assert.equal(await libelleApres(), 'Préparer', 'Tuiles d\'un autre modèle : la préparation n\'existe pas');
+
+        // Les tuiles d'un AUTRE LIEU ne comptent pas non plus : l'état est
+        // unique pour le site, mais « Prête » doit dire si CE lieu est prêt.
+        // Préparer la Drôme ne rend pas la page de Crozon prête.
+        await remplirCacheTuiles(page, await urlsDuLieu(modele, 'presquile-crozon'));
+        assert.equal(await libelleApres(), 'Préparer', 'Tuiles d\'un autre lieu : ce lieu n\'est pas préparé');
       } finally {
         await contexte.close();
       }
@@ -465,7 +491,7 @@ describe('Bouton Préparer : état réel', () => {
         await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
           date: new Date().toISOString(), modele: mod, nbTuiles: 20, nbTuilesVisees: 20,
         })), modele);
-        await remplirCacheTuiles(page, modele, 20);
+        await remplirCacheTuiles(page, await urlsDuLieu(modele, LIEU_REFERENCE));
         await page.evaluate(() => window.__donnerControle());
         await page.waitForFunction(
           () => document.querySelector('.btn-preparer').textContent === 'Prête', { timeout: 5000 },
@@ -474,4 +500,85 @@ describe('Bouton Préparer : état réel', () => {
         await contexte.close();
       }
     });
+});
+
+// Zone couverte par « Préparer » : un anneau d'une tuile autour de chaque point
+// du lieu, aux zooms 9 à 14. Aucun `bounds` n'est défini sur la source
+// OpenFreeMap (voir docs/hors-ligne.md, « Zone couverte ») : c'est la liste des
+// tuiles, calculée par tuilesPourPoints, qui borne le téléchargement. Ce test
+// lance une vraie préparation avec les tuiles simulées (aucun octet d'OpenFreeMap
+// téléchargé) et vérifie les URLs demandées.
+describe('Zone du pré-téléchargement', () => {
+  const tuileDe = (lon, lat, z) => {
+    const n = 2 ** z;
+    const rad = (lat * Math.PI) / 180;
+    return {
+      x: Math.floor(((lon + 180) / 360) * n),
+      y: Math.floor(((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n),
+    };
+  };
+
+  for (const lieu of ['vallee-drome-diois', 'presquile-crozon', 'dentelles-montmirail', 'cassis-ciotat']) {
+    test(`${lieu} : « Préparer » ne demande que des tuiles à une tuile d'un point du lieu`,
+      { timeout: 120000 }, async () => {
+        const { readFile } = await import('node:fs/promises');
+        const geo = JSON.parse(await readFile(new URL(`../../${lieu}/data.geojson`, import.meta.url), 'utf8'));
+        const points = geo.features.map((f) => f.geometry.coordinates);
+
+        const { contexte, page } = await nouveauContexte(navigateur, { serviceWorkers: 'block' });
+        try {
+          // Le contrôle du service worker est simulé (un worker bloqué n'en a pas) :
+          // préparer est refusé sans lui.
+          await page.addInitScript(() => {
+            let controleur = null;
+            Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, get: () => controleur });
+            window.__donnerControle = () => {
+              controleur = {};
+              navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+            };
+          });
+          const demandees = new Set();
+          let enregistrer = false;
+          // Tuiles et glyphes (.pbf) simulés ; style et TileJSON passent au réseau.
+          await page.route('https://tiles.openfreemap.org/**', (route) => {
+            const url = route.request().url();
+            if (!/\.pbf(\?|$)/.test(url)) return route.continue();
+            const m = /\/backup_planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+            if (m && enregistrer) demandees.add(`${m[1]}/${m[2]}/${m[3]}`);
+            return route.fulfill({ status: 200, body: 'x' });
+          });
+          await exposerCarte(page);
+          await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+          await attendreCarte(page);
+          await page.waitForSelector('.btn-preparer');
+          await page.evaluate(() => window.__donnerControle());
+          await page.waitForFunction(() => !document.querySelector('.btn-preparer').disabled, { timeout: 5000 });
+
+          enregistrer = true;
+          await page.click('.btn-preparer');
+          await page.waitForFunction(
+            () => /^(Préparer|Prête|Échec|Repréparer)$/.test(document.querySelector('.btn-preparer').textContent),
+            { timeout: 90000 },
+          );
+          enregistrer = false;
+
+          assert.ok(demandees.size > 0, 'La préparation doit demander des tuiles');
+          const { tuilesPourPoints } = await import('../../assets/js/hors-ligne.js');
+          assert.deepEqual([...demandees].sort(), [...tuilesPourPoints(points)].sort(),
+            'La préparation doit demander exactement les tuiles de tuilesPourPoints, ni plus ni moins');
+
+          for (const t of demandees) {
+            const [z, x, y] = t.split('/').map(Number);
+            assert.ok(z >= 9 && z <= 14, `${t} : zoom hors de 9 à 14`);
+            const proche = points.some(([lon, lat]) => {
+              const p = tuileDe(lon, lat, z);
+              return Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1;
+            });
+            assert.ok(proche, `${t} : à plus d'une tuile de tout point de ${lieu}`);
+          }
+        } finally {
+          await contexte.close();
+        }
+      });
+  }
 });
