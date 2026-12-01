@@ -119,10 +119,30 @@ function precacherRoutes() {
   );
 }
 
+// Pré-cache de la coquille, fichier par fichier. cache.addAll échoue en bloc :
+// un seul 404 (fichier oublié du déploiement) annulait toute l'installation,
+// donc aucun hors-ligne, sans message. Ici une réponse d'erreur HTTP est
+// signalée en console et les autres fichiers sont mis en cache. Un échec
+// réseau reste bloquant : une coquille partielle, due à un réseau qui lâche,
+// remplacerait à l'activation l'ancienne coquille complète. L'installation
+// est alors retentée plus tard et l'ancien worker continue de servir.
+function precacherCoquille() {
+  return caches.open(CACHE_NAME).then((cache) => {
+    const absents = [];
+    return Promise.all(PRECACHE.map((url) => fetch(url).then((reponse) => {
+      if (reponse.ok) return cache.put(url, reponse);
+      absents.push(`${url} (HTTP ${reponse.status})`);
+    }))).then(() => {
+      if (absents.length) {
+        console.warn(`sw.js : ${absents.length} fichier(s) du pré-cache absent(s) : ${absents.join(', ')}`);
+      }
+    });
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE))
+    precacherCoquille()
       .then(() => precacherRoutes())
       .then(() => self.skipWaiting())
   );

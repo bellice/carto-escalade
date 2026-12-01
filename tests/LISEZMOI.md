@@ -42,6 +42,7 @@ injection via des données piégées. Un fichier par thème :
 | `navigation` | fiches falaise, navigation directe, liens d'accès |
 | `navigation-historique-bureau`, `navigation-historique-mobile` | l'URL suit la fiche (`?falaise=<slug>`) |
 | `hors-ligne` | résilience réseau, pré-téléchargement |
+| `service-worker` | première visite sur Chromium, Firefox et WebKit, installation tolérante |
 | `accessibilite` | focus, mouvement réduit, données piégées |
 | `csp` | aucune violation de CSP sur un parcours complet |
 | `composants` | `<bouton-gps>` et `<poignee-fiche>` |

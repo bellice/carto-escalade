@@ -24,7 +24,11 @@ export function enregistrerServiceWorker(chemin, options) {
       .then((regs) => regs.forEach((r) => r.unregister()));
     return;
   }
-  navigator.serviceWorker.register(chemin, options).then((registration) => {
+  // Enregistré après l'événement load : l'installation télécharge une
+  // cinquantaine de fichiers (plus les routes/), qui n'ont pas à se disputer
+  // le réseau avec le démarrage de la page. load n'attend ni le style ni les
+  // tuiles du fond de carte, qui viennent de fetch.
+  const enregistrer = () => navigator.serviceWorker.register(chemin, options).then((registration) => {
     // Le navigateur ne revérifie sw.js que de temps en temps de lui-même
     // (mécanisme interne, hors du contrôle de cette page) : sans cet appel,
     // une mise à jour déployée pouvait mettre longtemps à être détectée,
@@ -42,4 +46,6 @@ export function enregistrerServiceWorker(chemin, options) {
       if (document.visibilityState === 'visible') registration.update();
     });
   });
+  if (document.readyState === 'complete') enregistrer();
+  else window.addEventListener('load', enregistrer, { once: true });
 }

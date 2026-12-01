@@ -30,6 +30,34 @@
   fond seul suit stale-while-revalidate (petit fichier, il porte le modèle
   du jour).
 
+### Première visite et installation
+
+Le worker est **enregistré après l'événement `load`** (`sw-client.js`), pour que
+l'installation (une cinquantaine de fichiers, plus les `routes/`) ne démarre pas
+en même temps que la page. `load` n'attend ni le style ni les tuiles du fond de
+carte, qui viennent de `fetch` : le gain porte sur le démarrage des scripts, pas
+sur le fond de carte. Pendant l'installation la page n'est pas contrôlée par le
+worker et fonctionne normalement par le réseau. Il n'y a **pas de
+rechargement automatique** à la prise de contrôle : la page marche déjà, un
+rechargement ferait clignoter la carte.
+
+L'**installation est tolérante** aux fichiers absents du déploiement : une
+réponse HTTP d'erreur (404) pour une entrée du `PRECACHE` est signalée en
+console (`sw.js : N fichier(s) du pré-cache absent(s)`), les autres fichiers sont
+mis en cache et le worker s'installe. Un **échec réseau** reste bloquant :
+une coquille partielle remplacerait à l'activation l'ancienne coquille
+complète, alors qu'en échouant, l'installation est retentée plus tard et
+l'ancien worker continue de servir. Un fichier signalé absent n'est pas
+disponible hors ligne tant qu'il n'a pas été vu une fois en ligne.
+
+Le blocage à la première visite n'a pas été reproduit sur Chromium, Firefox et
+WebKit (réseau normal, Slow 4G, 3G). Les corrections apportées (enregistrement
+après `load`, installation tolérante) sont des améliorations de robustesse, pas
+une correction d'un bug identifié. Si le blocage se reproduit, fournir :
+navigateur, appareil, réseau, navigation privée ou non, et ce qui reste
+exactement à l'écran. Le parcours `tests/parcours/service-worker.test.js` charge
+la carte sans rechargement sur les trois moteurs.
+
 ### « Préparer le hors-ligne »
 
 Le cache des tuiles ci-dessus est **réactif** : il ne protège que les zones

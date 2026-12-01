@@ -36,7 +36,10 @@ const TYPES = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-export function demarrerServeur() {
+// surcharges : Map « chemin d'URL -> contenu » qui remplace le fichier du dépôt
+// pour la durée du test. Sert à simuler un déploiement (fichier modifié entre
+// deux visites) ou un sw.js défectueux, sans toucher au dépôt.
+export function demarrerServeur({ surcharges = new Map() } = {}) {
   const serveur = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -50,7 +53,9 @@ export function demarrerServeur() {
         return;
       }
 
-      const contenu = await readFile(absolu);
+      const contenu = surcharges.has(chemin)
+        ? Buffer.from(surcharges.get(chemin))
+        : await readFile(absolu);
       res.writeHead(200, {
         'content-type': TYPES[extname(absolu).toLowerCase()] || 'application/octet-stream',
         // Sans cela, le cache HTTP du navigateur peut masquer une
