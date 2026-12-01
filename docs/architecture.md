@@ -61,7 +61,7 @@ docs/
   regles.md          → règles du projet : repli sans JavaScript, Custom Elements
   contribuer.md      → conventions de commit, ajouter un lieu
   maplibre.md        → mise à jour de MapLibre
-  architecture.md    → structure, rendu des falaises, CSP, jetons de design,
+  architecture.md    → structure, rendu des falaises, service worker, CSP, jetons de design,
                        seuil de bascule mobile (640 px), limites de mesure
                        (cache, service worker, WebKit)
   tests.md           → lancer les tests, ce qu'ils couvrent
@@ -96,6 +96,34 @@ lecture qu'avant).
 Trade-off assumé : les falaises ne sont plus focusables au clavier (canvas
 MapLibre) — la recherche (champ « Rechercher une falaise ») reste le chemin
 clavier pour y naviguer.
+
+## Service Worker
+
+`sw.js` (à la racine, scope `../` depuis une page de lieu) donne le hors-ligne
+et le démarrage rapide ; le détail est dans [hors-ligne.md](hors-ligne.md).
+En résumé :
+
+- **Stratégies par type de ressource.** Pages HTML : réseau d'abord, repli
+  cache. CSS, JS, `data.geojson`, `routes/` et style du fond :
+  stale-while-revalidate. Tuiles et glyphes : cache d'abord, dans un cache
+  séparé qu'un changement de `CACHE_NAME` n'efface pas. La coquille n'est pas
+  passée en réseau d'abord : le choix vaut pour les réseaux lents.
+- **Installation.** Le pré-cache se fait fichier par fichier : un 404 est
+  signalé en console sans annuler l'installation, un échec réseau l'annule.
+  `sw-client.js` enregistre le worker après l'événement `load`. Le blocage à la
+  première visite rapporté une fois n'a pas été reproduit
+  (Chromium, Firefox, WebKit) ; ce sont des mesures de robustesse.
+- **Version.** `CACHE_NAME` est bumpé à la main (modules ajoutés, correctif
+  urgent), jamais automatiquement : le build ne fait que retirer les
+  commentaires. Un déploiement ordinaire ne bumpe rien.
+- **Mises à jour.** Un fichier du site modifié, ou un nouveau `sw.js`, fait
+  apparaître la bannière « Nouvelle version disponible » avec un bouton
+  « Recharger ».
+- **Bouton « Préparer ».** Il n'affiche « Prête » que si les tuiles du fond
+  courant sont dans Cache Storage, et reste grisé tant que le worker ne
+  contrôle pas la page.
+- **Tests.** `tests/parcours/service-worker.test.js` (première visite sur trois
+  moteurs, installation tolérante, bannière) et `hors-ligne.test.js` (bouton).
 
 ## La CSP, et pourquoi elle est en `<meta>`
 

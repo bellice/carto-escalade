@@ -168,9 +168,37 @@ jamais sur le chemin de rendu — le navigateur ne les récupère qu'à
 l'installation. Régénérables : `node outils/generer-icones.js`.
 
 Une mise à jour (code ou données : nouveau `data.geojson`, `routes/`) finit
-toujours par arriver toute seule grâce au stale-while-revalidate — au pire
-2 rechargements (le 1er sert encore l'ancien contenu tout en déclenchant le
-rafraîchissement en arrière-plan, le 2e sert la version fraîche). **Bumper
+toujours par arriver toute seule grâce au stale-while-revalidate : le 1er
+rechargement sert encore l'ancien contenu (HTML neuf, car les pages sont
+servies réseau d'abord, mais CSS, JS et données du cache) tout en
+déclenchant le rafraîchissement en arrière-plan, le 2e sert la version fraîche.
+Pendant ce 1er rechargement la page mélange donc HTML récent et scripts
+anciens. La **bannière « Nouvelle version disponible » + « Recharger »**
+(`sw-client.js`, style dans `assets/style.css`) remplace l'attente passive du 2e
+rechargement. Elle s'appuie sur deux signaux :
+
+- **Un fichier du site a changé, `sw.js` identique** (le déploiement ordinaire,
+  qui ne bumpe pas `CACHE_NAME`) : en revalidant, `sw.js` compare l'`ETag` (à
+  défaut `Last-Modified`) de la réponse à celui du cache, et prévient les pages
+  par un message `contenu-modifie`. Sans `ETag` ni `Last-Modified` des deux
+  côtés, aucune alerte. Seules les ressources du site comptent : le style du
+  fond de carte d'OpenFreeMap change sans que ce soit une nouvelle version.
+  GitHub Pages envoie un `ETag`.
+- **`sw.js` a changé** (`CACHE_NAME` bumpé, code du worker modifié) :
+  `updatefound` sur l'enregistrement, puis `controllerchange` quand le nouveau
+  worker (`skipWaiting` + `clients.claim`) prend la main. La toute première
+  prise de contrôle n'est pas une mise à jour et ne déclenche rien.
+
+Le bandeau ne s'affiche que lorsqu'une nouvelle version est détectée, une seule
+fois par page, et reste jusqu'au clic (un toast qui s'efface se rate). « Recharger »
+appelle `window.location.reload()` : le cache a déjà reçu la version fraîche,
+la page repart à jour. Il se pose en haut, en couvrant l'en-tête (lien de
+retour et « Préparer ») jusqu'au clic, parce que le bas et les coins de la carte
+sont déjà pris par l'attribution, la légende et les contrôles. Si plusieurs
+fichiers changent, la page peut recevoir plusieurs messages ; il n'y a qu'un
+bandeau.
+
+**Bumper
 `CACHE_NAME`** dans `sw.js` reste utile pour forcer un renouvellement
 **immédiat** (ex. correctif urgent), et reste **obligatoire quand on ajoute
 un module JS** à la coquille : un nouvel import absent du pré-cache fait
