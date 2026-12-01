@@ -207,6 +207,11 @@ que les tuiles z7-8 de la vue initiale de la Drôme sur mobile y figurent.
   Un nouveau clic sur le bouton les ajoute.
 - **Tailles par lieu non mesurées en entier** : seule la Drôme l'a été de z6 à
   z10 ; les autres lieux reposent sur des échantillons et des interpolations.
+- **Temps de préparation non mesuré** : le passage à z7 ajoute 24 tuiles à la
+  Drôme (487 au lieu de 463) mais environ 45 % d'octets (≈ 21,3 Mo au lieu de
+  ≈ 14,6 Mo). À débit égal la préparation dure donc plus longtemps ; la durée
+  d'une préparation réelle n'a pas été chronométrée, et le téléchargement reste
+  limité à 4 requêtes simultanées (conditions d'OpenFreeMap).
 
 Le bouton reste **cliquable une fois la carte préparée** : un nouveau clic
 remet la préparation à jour, et pendant le téléchargement il sert à annuler.
