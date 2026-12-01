@@ -832,10 +832,11 @@ describe('Filtre « Pratique »', () => {
       // Avec ?falaise= : la fiche ouverte ne doit pas être masquée par le
       // filtre du même lien, donc ?pratique= est ignoré.
       const p2 = await contexte.newPage();
-      await p2.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(REPERES.lesRoches.nom)}&pratique=artif`,
+      await p2.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${slugFalaise(REPERES.lesRoches.nom)}&pratique=artif`,
         { waitUntil: 'domcontentloaded' });
       await p2.waitForSelector('#legende-style', { state: 'attached' });
-      await p2.waitForTimeout(2500);
+      await p2.waitForSelector('#panneau-falaise.ouvert .popup, .maplibregl-popup .popup', { timeout: 15000 });
+      await p2.waitForTimeout(1500);
       assert.equal(await p2.evaluate(() => document.querySelector('#legende-style input:checked')?.dataset.style), 'tous',
         '?pratique= appliqué malgré ?falaise=');
     } finally {
@@ -2650,7 +2651,8 @@ describe('Historique des fiches (?falaise=)', () => {
     }
   });
 
-  test("une ancienne clé nom::secteur ouvre la fiche, puis l'URL est réécrite avec le slug", { timeout: 120000 }, async () => {
+  test("un ancien lien ?falaise=<clé nom::secteur> n'ouvre plus rien", { timeout: 120000 }, async () => {
+    // La clé vient d'une vraie fiche, pas d'un format reconstruit par le test.
     const premier = await demarrer({});
     let ancienne;
     let slug;
@@ -2665,24 +2667,16 @@ describe('Historique des fiches (?falaise=)', () => {
     assert.ok(ancienne.includes('::'), 'Le repère doit avoir une clé de la forme nom::secteur');
     assert.notEqual(ancienne, slug);
 
-    const { contexte, page } = await nouveauContexte(navigateur);
+    const { contexte, page, erreurs } = await nouveauContexte(navigateur);
     try {
       await exposerCarte(page);
-      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(ancienne)}`, { waitUntil: 'domcontentloaded' });
       await attendreCarte(page);
-      const reference = (await lire(page)).entrees;
-
-      const lien = await contexte.newPage();
-      const erreursLien = [];
-      lien.on('pageerror', (e) => erreursLien.push(e.message));
-      await lien.goto(`${serveur.base}${CHEMIN_SORTIE}?falaise=${encodeURIComponent(ancienne)}`, { waitUntil: 'domcontentloaded' });
-      await attendreFiche(lien, true);
-      await lien.waitForFunction((s) => new URLSearchParams(location.search).get('falaise') === s, slug, { timeout: 10000 });
-      const ouverte = await lire(lien);
-      assert.equal(ouverte.cleFiche, ancienne, "L'ancienne clé n'ouvre pas la bonne fiche");
-      assert.equal(ouverte.cle, slug, "L'URL n'a pas été réécrite avec le slug");
-      assert.equal(ouverte.entrees, reference, "La réécriture ne doit pas ajouter d'entrée");
-      assert.deepEqual(erreursLien, [], 'Erreurs JavaScript détectées');
+      await page.waitForTimeout(2000);
+      const lu = await lire(page);
+      assert.equal(lu.cleFiche, null, "L'ancienne clé a ouvert une fiche : le repli devait être retiré");
+      assert.equal(lu.cle, ancienne, "Rien n'a changé : l'URL ne doit pas être réécrite");
+      assert.deepEqual(erreurs, [], 'Erreurs JavaScript détectées');
     } finally {
       await contexte.close();
     }

@@ -16,7 +16,7 @@ import { construire, retirerCommentairesJS } from '../outils/construire-site.js'
 import {
   STYLES, deriverStyles, estDuStyle, valeurSelection, estFalaiseVideDansMode, statsSelection,
   compterCroiseDansFourchette, cotationVersValeur, approximerCotation, libelleFalaise,
-  cleFalaise, slugFalaise, slugsFalaises,
+  slugFalaise, slugsFalaises,
 } from '../assets/js/donnees.js';
 import { popupFalaise } from '../assets/js/popups.js';
 import { construireHistogramme } from '../assets/js/histogramme.js';
@@ -1624,7 +1624,7 @@ describe('Slugs des falaises', () => {
   });
 
   for (const lieu of LIEUX) {
-    test(`${lieu} : slugs uniques, non vides, bien formés, et jamais égaux à une clé existante`, async () => {
+    test(`${lieu} : slugs uniques, non vides et bien formés`, async () => {
       const geo = JSON.parse(await lire(`${lieu}/data.geojson`));
       const falaises = geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
       const slugs = slugsFalaises(falaises);
@@ -1633,11 +1633,6 @@ describe('Slugs des falaises', () => {
       for (const slug of slugs) {
         assert.match(slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${lieu} : slug mal formé « ${slug} »`);
       }
-      // Le lien accepte slug ET ancienne clé : un slug égal à la clé d'une autre
-      // entrée (falaise, parking, gîte) rendrait le lien ambigu.
-      const cles = new Set(geo.features.map((f) => (f.properties.categorie === 'falaise' ? cleFalaise(f.properties) : f.properties.nom)));
-      const ambigus = slugs.filter((s) => cles.has(s));
-      assert.deepEqual(ambigus, [], `${lieu} : slug égal à une clé existante`);
     });
   }
 });

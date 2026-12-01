@@ -75,12 +75,14 @@ export function cablerActionsFiche({
     }
 
     // Construit le même lien profond que lit le handler ?falaise= de navigation.js
-    // (le slug ; la clé nom::secteur si le slug manque). navigator.share quand il
-    // existe (feuille de partage native), repli presse-papiers sinon.
+    // (le slug). navigator.share quand il existe (feuille de partage native),
+    // repli presse-papiers sinon.
     const btnPartager = e.target.closest('.btn-partager');
     if (btnPartager) {
-      const identifiant = (slugDe && slugDe(btnPartager.dataset.cle)) || btnPartager.dataset.cle;
-      const url = `${location.origin}${location.pathname}?falaise=${encodeURIComponent(identifiant)}`;
+      const slug = slugDe(btnPartager.dataset.cle);
+      // Sans slug, aucun lien valable à partager : une clé nom::secteur n'ouvre plus rien.
+      if (!slug) return;
+      const url = `${location.origin}${location.pathname}?falaise=${encodeURIComponent(slug)}`;
       if (navigator.share) {
         navigator.share({ title: btnPartager.dataset.nom, url }).catch(() => {});
       } else {

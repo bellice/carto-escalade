@@ -184,16 +184,22 @@ clé. Il n'y a aucune collision aujourd'hui (323 falaises, quatre lieux).
 **Où est calculé le slug.** Au chargement, dans `construireEntrees` (`carte.js`),
 et posé sur `entree.slug`. Il n'est pas dans `data.geojson` : ce fichier est
 généré par un autre dépôt (`escalade/scripts/export_geojson.py`). Un test
-statique vérifie, sur les quatre lieux, que les slugs sont uniques, bien formés
-et qu'aucun n'est égal à une clé existante.
+statique vérifie, sur les quatre lieux, que les slugs sont uniques, non vides et
+bien formés.
 
-**Anciens liens.** `?falaise=<clé nom::secteur>` continue d'ouvrir la fiche
-(`cleDepuisParametre`, `navigation.js` : le slug est cherché en premier, puis la
-clé). Une fois la fiche ouverte, l'URL est réécrite avec le slug par
-`replaceState`, sans nouvelle entrée : l'adresse affichée est la forme courante,
-et ce qu'on copie ensuite est un lien propre. Le test statique sur les slugs
-garantit qu'un slug ne peut pas être égal à une clé, donc qu'une valeur ne peut
-pas désigner deux fiches.
+**Anciens liens.** Les anciens liens `?falaise=<clé nom::secteur>` ne
+fonctionnent plus depuis le 1er décembre 2026. Seuls les liens
+`?falaise=<slug>` sont supportés : `cleDepuisParametre` (`navigation.js`) ne
+cherche que le slug. Le repli sur la clé, ajouté avec le slug, a été retiré en
+assumant que ces liens cassent. Une valeur qui ne correspond à aucun slug
+n'ouvre rien, comme une valeur inconnue. Conséquences :
+- `?pratique=` est ignoré dès que `?falaise=` est présent
+  (`configurerFiltreStyle`), donc un ancien lien `?falaise=<clé>&pratique=…`
+  n'applique ni la fiche ni le filtre ;
+- un nom de parking ou de gîte dans `?falaise=` n'ouvre plus rien (aucun bouton
+  ne produisait ce lien) ;
+- si une fiche s'ouvre alors que l'URL porte une valeur périmée, `replaceState`
+  la remplace par le slug, sans nouvelle entrée.
 
 **Règles d'historique.**
 - `pushState` une seule fois, en passant de « aucune fiche » à « une fiche ».
