@@ -72,6 +72,14 @@ export async function attendreCarte(page, delai = 30000) {
   await page.waitForTimeout(600);
 }
 
+// Attend que le service worker contrôle la page : tant qu'il ne la contrôle
+// pas, le bouton « Préparer » est grisé (voir hors-ligne.js). Le worker
+// s'enregistre après load et prend la main à la fin de son installation, un
+// délai variable selon la machine.
+export async function attendreControle(page, delai = 45000) {
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: delai });
+}
+
 // Ouvre la fiche d'une falaise en simulant un clic sur la couche native.
 export async function ouvrirFalaise(page, repere) {
   await page.evaluate((c) => window.__carteTest.jumpTo({ center: c, zoom: 16 }), repere.coord);

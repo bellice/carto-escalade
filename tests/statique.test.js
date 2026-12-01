@@ -161,6 +161,24 @@ describe('Service worker : pré-cache', () => {
     assert.match(sw, /startsWith\(CACHE_PREFIXE\)/,
       'Le ménage à l\'activation doit se limiter aux caches de la coquille.');
   });
+
+  // hors-ligne.js relit Cache Storage pour savoir si la préparation est
+  // réellement là : un nom de cache qui diverge de sw.js le ferait conclure à
+  // une préparation absente, sans erreur visible.
+  test('hors-ligne.js désigne le même cache de tuiles que sw.js', async () => {
+    const nom = (source, constante) => new RegExp(`${constante}\\s*=\\s*'([^']+)'`).exec(source)?.[1];
+    const dansSw = nom(await lire('sw.js'), 'CACHE_TUILES');
+    const dansPage = nom(await lire('assets/js/hors-ligne.js'), 'NOM_CACHE_TUILES');
+    assert.ok(dansSw && dansPage, 'Nom du cache des tuiles introuvable dans sw.js ou hors-ligne.js');
+    assert.equal(dansPage, dansSw);
+  });
+
+  // cache.addAll échoue en bloc : un seul 404 annulait toute l'installation.
+  test('le pré-cache de la coquille se fait fichier par fichier', async () => {
+    const sw = await lire('sw.js');
+    assert.doesNotMatch(sw.replace(/\/\/.*$/gm, ''), /addAll\(\s*PRECACHE\s*\)/,
+      'cache.addAll(PRECACHE) annule toute l\'installation au premier fichier absent.');
+  });
 });
 
 describe('Lieux publiés', () => {

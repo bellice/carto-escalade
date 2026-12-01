@@ -8,8 +8,38 @@ import { chromium } from 'playwright';
 
 import { demarrerServeur } from '../serveur.js';
 import {
-  REPERES, CHEMIN_SORTIE, exposerCarte, attendreCarte, ouvrirFalaise, nouveauContexte,
+  REPERES, CHEMIN_SORTIE, exposerCarte, attendreCarte, attendreControle, ouvrirFalaise, nouveauContexte,
 } from '../aide-carte.js';
+
+// Modèle de fond de carte tel que hors-ligne.js l'enregistre : le segment de
+// build pour une URL /planet/<build>/, le gabarit entier sinon (forme actuelle,
+// /backup_planet/<build>/{z}/{x}/{y}.pbf). Un faux modèle ferait basculer le
+// bouton sur « Repréparer ».
+async function modeleDeBuild(page) {
+  return page.evaluate(() => {
+    const url = window.__carteTest.getSource('openmaptiles').tiles[0];
+    const m = /\/planet\/([^/]+)\//.exec(url);
+    return m ? m[1] : url;
+  });
+}
+
+// Remplit le cache des tuiles du service worker avec `n` fausses tuiles du
+// modèle donné, sans rien télécharger. Vide d'abord le cache.
+async function remplirCacheTuiles(page, modele, n) {
+  await page.evaluate(async ({ mod, nb }) => {
+    await caches.delete('sorties-escalade-tuiles-v1');
+    const cache = await caches.open('sorties-escalade-tuiles-v1');
+    for (let i = 0; i < nb; i++) {
+      const url = mod.includes('{z}')
+        ? mod.replace('{z}', '14').replace('{x}', String(i)).replace('{y}', '0')
+        : `https://tiles.openfreemap.org/planet/${mod}/14/${i}/0.pbf`;
+      await cache.put(url, new Response('x'));
+    }
+  }, { mod: modele, nb: n });
+}
+
+// Même forme de modèle, autre build : ses tuiles ne sont plus servies.
+const autreBuild = (modele) => modele.replace(/\d{8}_\d{6}_\w+/, '19990101_000000_pt');
 
 let serveur;
 let navigateur;
@@ -163,6 +193,10 @@ describe('Résilience réseau', () => {
         await exposerCarte(page);
         await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
+        // Préparer exige que le service worker contrôle la page (voir plus bas) :
+        // sans cette attente le clic forcé ci-dessous serait ignoré, et le test
+        // dépendrait de la vitesse d'installation du worker.
+        await attendreControle(page);
         await page.evaluate(() => localStorage.removeItem('preparation-hors-ligne'));
 
         await contexte.setOffline(true);
@@ -300,13 +334,12 @@ describe('Résilience réseau', () => {
           // Simuler une carte déjà préparée SANS télécharger 21 Mo : il faut
           // le vrai segment de build, sinon le bouton bascule sur
           // « Repréparer » et on ne teste pas l'état visé.
-          const modele = await page.evaluate(() => {
-            const url = window.__carteTest.getSource('openmaptiles').tiles[0];
-            const m = /\/planet\/([^/]+)\//.exec(url);
-            return m ? m[1] : url;
-          });
+          const modele = await modeleDeBuild(page);
           await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne',
             JSON.stringify({ date: new Date().toISOString(), modele: mod, nbTuiles: 463 })), modele);
+          // « Prête » exige les tuiles dans Cache Storage (voir le parcours
+          // suivant) : on les simule, sans rien télécharger.
+          await remplirCacheTuiles(page, modele, 463);
 
           await page.reload({ waitUntil: 'domcontentloaded' });
           await attendreCarte(page);
@@ -327,6 +360,118 @@ describe('Résilience réseau', () => {
         } finally {
           await contexte.close();
         }
+      }
+    });
+});
+
+describe('Bouton Préparer : état réel', () => {
+  // localStorage dit « préparée », mais le navigateur a pu vider le cache, ou
+  // la préparation avoir été lancée avant que le service worker contrôle la
+  // page, donc sans rien ranger. « Prête » doit s'appuyer sur Cache Storage.
+  test('« Prête » exige au moins la moitié des tuiles visées dans Cache Storage',
+    { timeout: 150000 }, async () => {
+      // Service worker bloqué : c'est le contenu de Cache Storage, posé à la
+      // main, qui est la variable du test.
+      const { contexte, page } = await nouveauContexte(navigateur, { serviceWorkers: 'block' });
+      try {
+        await exposerCarte(page);
+        await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+        await attendreCarte(page);
+        const modele = await modeleDeBuild(page);
+        await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
+          date: new Date().toISOString(), modele: mod, nbTuiles: 100, nbTuilesVisees: 100,
+        })), modele);
+
+        const libelleApres = async () => {
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await attendreCarte(page);
+          await page.waitForSelector('.btn-preparer');
+          await page.waitForTimeout(800);
+          return page.evaluate(() => document.querySelector('.btn-preparer').textContent);
+        };
+
+        await remplirCacheTuiles(page, modele, 0);
+        assert.equal(await libelleApres(), 'Préparer', 'État écrit mais cache vide : jamais « Prête »');
+
+        await remplirCacheTuiles(page, modele, 49);
+        assert.equal(await libelleApres(), 'Préparer', '49 tuiles sur 100 : sous le seuil de 50 %');
+
+        await remplirCacheTuiles(page, modele, 50);
+        assert.equal(await libelleApres(), 'Prête', '50 tuiles sur 100 : seuil atteint');
+
+        // Des tuiles d'un AUTRE modèle de fond ne comptent pas : elles ne
+        // sont plus servies.
+        await remplirCacheTuiles(page, autreBuild(modele), 100);
+        assert.equal(await libelleApres(), 'Préparer', 'Tuiles d\'un autre modèle : la préparation n\'existe pas');
+      } finally {
+        await contexte.close();
+      }
+    });
+
+  // Sans contrôle du service worker (premières secondes d'une première visite,
+  // ou Ctrl+F5), préparer téléchargerait sans rien ranger. Le contrôle est
+  // simulé : un service worker bloqué n'a pas de controller, et la prise de
+  // contrôle réelle est trop lente et aléatoire pour un test déterministe.
+  test('préparer est bloqué tant que le service worker ne contrôle pas la page',
+    { timeout: 120000 }, async () => {
+      const { contexte, page } = await nouveauContexte(navigateur, { serviceWorkers: 'block' });
+      try {
+        await page.addInitScript(() => {
+          let controleur = null;
+          Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, get: () => controleur });
+          window.__donnerControle = () => {
+            controleur = {};
+            navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+          };
+        });
+        await exposerCarte(page);
+        await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+        await attendreCarte(page);
+        await page.waitForSelector('.btn-preparer');
+
+        const lire = () => page.evaluate(() => {
+          const b = document.querySelector('.btn-preparer');
+          return {
+            libelle: b.textContent, desactive: b.disabled, title: b.title,
+            etat: localStorage.getItem('preparation-hors-ligne'),
+          };
+        });
+
+        const avant = await lire();
+        assert.equal(avant.libelle, 'Préparer');
+        assert.equal(avant.desactive, true, 'Sans contrôle du worker, le bouton doit être grisé');
+        assert.match(avant.title, /installer/i, 'La raison doit être dite, pas seulement le grisé');
+
+        // Clic forcé : le garde-fou de preparer() doit tenir seul.
+        await page.evaluate(() => {
+          const b = document.querySelector('.btn-preparer');
+          b.disabled = false;
+          b.click();
+        });
+        await page.waitForTimeout(800);
+        const clic = await lire();
+        assert.equal(clic.libelle, 'Préparer', 'Un clic sans contrôle ne doit rien lancer');
+        assert.equal(clic.etat, null, 'Aucun état « préparée » ne doit être écrit');
+
+        // Le worker prend la main : le bouton se dégrise.
+        await page.evaluate(() => window.__donnerControle());
+        await page.waitForFunction(() => !document.querySelector('.btn-preparer').disabled, { timeout: 5000 });
+        const apres = await lire();
+        assert.equal(apres.desactive, false);
+        assert.doesNotMatch(apres.title, /Indisponible/);
+
+        // Une préparation faite sous contrôle, tuiles en cache : « Prête ».
+        const modele = await modeleDeBuild(page);
+        await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
+          date: new Date().toISOString(), modele: mod, nbTuiles: 20, nbTuilesVisees: 20,
+        })), modele);
+        await remplirCacheTuiles(page, modele, 20);
+        await page.evaluate(() => window.__donnerControle());
+        await page.waitForFunction(
+          () => document.querySelector('.btn-preparer').textContent === 'Prête', { timeout: 5000 },
+        );
+      } finally {
+        await contexte.close();
       }
     });
 });

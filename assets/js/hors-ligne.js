@@ -28,6 +28,9 @@ const ZOOM_MAX = 14;   // = maxzoom de la source ; au-delà MapLibre sur-zoome
 const MARGE_TUILES = 1; // anneau autour de chaque point (1 => carré 3x3)
 const PARALLELE = 4;    // requêtes simultanées : maximum toléré par OpenFreeMap pour un téléchargement hors-ligne (openfreemap.org/tos)
 const CLE_STOCKAGE = 'preparation-hors-ligne';
+// Cache des tuiles du service worker (CACHE_TUILES dans sw.js). Un test
+// statique vérifie que les deux noms restent égaux.
+const NOM_CACHE_TUILES = 'sorties-escalade-tuiles-v1';
 // Part minimale de tuiles réellement obtenues en dessous de laquelle on refuse
 // d'appeler ça une préparation. Le module tolère volontairement le partiel
 // (voir telechargerLot : sur un réseau instable, mieux vaut 95 % de la zone
@@ -170,6 +173,31 @@ function ecrireEtatPreparation(etat) {
   }
 }
 
+// Nombre de tuiles du modèle donné réellement présentes dans Cache Storage.
+// L'état écrit par ecrireEtatPreparation ne prouve pas que les tuiles y sont :
+// le navigateur peut avoir vidé le cache sans toucher à localStorage, et une
+// préparation lancée avant que le service worker contrôle la page télécharge
+// sans rien ranger. Renvoie null quand la vérification est impossible (API
+// absente, erreur, modèle inconnu) : on s'en remet alors à l'état écrit.
+//
+// `modele` est ce que modeleDeGabarit a enregistré : le segment de build quand
+// l'URL a la forme /planet/<build>/, sinon le gabarit entier (c'est le cas de
+// /backup_planet/<build>/{z}/{x}/{y}.pbf, que la regex de modeleDeGabarit ne
+// reconnaît pas). Dans ce second cas le préfixe d'URL s'obtient en coupant
+// avant {z}.
+async function compterTuilesEnCache(modele) {
+  if (!modele || !('caches' in window)) return null;
+  try {
+    if (!(await caches.has(NOM_CACHE_TUILES))) return 0;
+    const cache = await caches.open(NOM_CACHE_TUILES);
+    const finPrefixe = modele.indexOf('{z}');
+    const marque = finPrefixe >= 0 ? modele.slice(0, finPrefixe) : `/planet/${modele}/`;
+    return (await cache.keys()).filter((r) => r.url.includes(marque)).length;
+  } catch {
+    return null;
+  }
+}
+
 // --- Durabilité du stockage ---
 //
 // Télécharger 21 Mo ne sert à rien si le navigateur les jette avant la
@@ -223,6 +251,14 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
   // Le fond de carte a été reconstruit depuis la préparation : les tuiles en
   // cache pointent vers un chemin qui n'est plus servi.
   let caduque = false;
+  // Cache Storage contient-il vraiment la préparation annoncée par l'état
+  // écrit ? Faux jusqu'à la première vérification (voir verifierCache) : mieux
+  // vaut afficher « Préparer » une fraction de seconde que « Prête » à tort.
+  let cacheConfirme = false;
+  // Le service worker contrôle-t-il la page ? Sans lui, les tuiles téléchargées
+  // ne sont rangées nulle part : après un premier chargement dont le worker
+  // n'a pas encore pris la main, ou un rechargement forcé (Ctrl+F5).
+  const controlee = () => Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
 
   // Le libellé visible est court par contrainte de place ; la description
   // complète part dans aria-label (lecteurs d'écran) ET title (infobulle au
@@ -248,27 +284,34 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
   // ANNULER. Le désactiver parce que le réseau vient de tomber piégerait
   // l'utilisateur dans un téléchargement qu'il ne pourrait plus interrompre.
   const poser = (texte, description) => {
-    bouton.disabled = !navigator.onLine && !enCours;
+    bouton.disabled = (!navigator.onLine || !controlee()) && !enCours;
     bouton.textContent = texte;
     bouton.setAttribute('aria-label', description);
     bouton.title = description;
   };
 
   // Ajoutée aux seuls états de REPOS : un message d'erreur qui dit déjà
-  // « impossible sans réseau » n'a pas besoin qu'on le lui répète.
-  const noteReseau = () => (navigator.onLine
-    ? ''
-    : ' Indisponible tant que le réseau manque.');
+  // « impossible sans réseau » n'a pas besoin qu'on le lui répète. Dit la
+  // raison de l'indisponibilité, la même que celle qui grise le bouton (voir
+  // poser).
+  const noteIndisponible = () => {
+    if (!navigator.onLine) return ' Indisponible tant que le réseau manque.';
+    if (!navigator.serviceWorker) return ' Indisponible : ce navigateur n\'a pas de service worker.';
+    if (!controlee()) {
+      return ' Indisponible tant que le site n\'a pas fini de s\'installer : recharger la page (sans Ctrl+F5) si cela dure.';
+    }
+    return '';
+  };
 
   const majLibelle = () => {
     const etat = lireEtatPreparation();
-    if (!etat) {
-      poser('Préparer', 'Préparer la carte pour une utilisation hors ligne.' + noteReseau());
+    if (!etat || (!caduque && !cacheConfirme)) {
+      poser('Préparer', 'Préparer la carte pour une utilisation hors ligne.' + noteIndisponible());
       bouton.classList.remove('pret');
       return;
     }
     if (caduque) {
-      poser('Repréparer', 'Le fond de carte a été mis à jour : préparation à refaire.' + noteReseau());
+      poser('Repréparer', 'Le fond de carte a été mis à jour : préparation à refaire.' + noteIndisponible());
       bouton.classList.remove('pret');
       return;
     }
@@ -295,9 +338,25 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
       `Carte prête pour le hors-ligne — préparée le `
       + `${new Date(etat.date).toLocaleDateString('fr-FR')} `
       + `(${etat.nbTuiles} tuiles). Activer pour remettre à jour.${partielle}${reserve}`
-      + noteReseau());
+      + noteIndisponible());
     bouton.classList.add('pret');
   };
+
+  // Confronte l'état écrit à Cache Storage : « Prête » exige qu'au moins
+  // SEUIL_REUSSITE des tuiles visées par la préparation, pour le modèle de fond
+  // courant, soient réellement dans le cache. Sinon le bouton redit « Préparer »
+  // même si localStorage affirme le contraire.
+  async function verifierCache() {
+    const etat = lireEtatPreparation();
+    if (!etat) {
+      cacheConfirme = false;
+    } else {
+      const presentes = await compterTuilesEnCache(etat.modele);
+      cacheConfirme = presentes === null
+        || presentes >= SEUIL_REUSSITE * (etat.nbTuilesVisees || etat.nbTuiles || 1);
+    }
+    if (!enCours) majLibelle();
+  }
 
   async function preparer() {
     if (enCours) {
@@ -307,6 +366,10 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
       signal.controleur.abort();
       return;
     }
+    // Le bouton est grisé dans ce cas (voir poser) ; ce garde-fou couvre un
+    // clic forcé. Sans le worker, le téléchargement n'alimenterait aucun cache
+    // et l'état « Prête » serait faux.
+    if (!controlee()) return;
 
     enCours = true;
     signal.annule = false;
@@ -389,7 +452,9 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
       return;
     }
     enCours = false;
-    majLibelle();
+    // Relue dans Cache Storage plutôt que présumée : c'est ce qui dit si les
+    // tuiles sont vraiment rangées.
+    await verifierCache();
   }
 
   bouton.addEventListener('click', preparer);
@@ -398,7 +463,15 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
   // recalcule la disponibilité du bouton.
   window.addEventListener('online', majLibelle);
   window.addEventListener('offline', majLibelle);
+  // Même raison pour la prise de contrôle de la page par le service worker :
+  // elle dégrise le bouton, et le cache est relu au passage.
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!enCours) verifierCache();
+    });
+  }
   majLibelle();
+  verifierCache();
 
   // Relire l'état de persistance au retour sur le site. persisted() ne
   // DEMANDE rien (aucune permission déclenchée) : on peut l'appeler au

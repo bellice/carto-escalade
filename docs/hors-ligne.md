@@ -82,7 +82,8 @@ coupait le titre de la sortie et déformait le lien de retour.
 - Les **glyphes** (plages latines) sont inclus : sans eux, un fond hors-ligne
   s'afficherait sans aucun nom de lieu.
 - L'URL des tuiles contient l'horodatage du build planète OpenFreeMap
-  (`/planet/20260823_080002_pt/...`). À chaque nouveau build, ce chemin change
+  (`/planet/20260823_080002_pt/...` à l'origine, `/backup_planet/20261122_124456_pt/...`
+  relevé en novembre 2026). À chaque nouveau build, ce chemin change
   et **toutes les tuiles en cache deviennent inatteignables d'un coup** : la
   préparation mémorise ce modèle et bascule le bouton sur « Repréparer » si le
   fond a changé depuis.
@@ -102,9 +103,29 @@ réseau pour rattraper. Le partiel reste toléré au-dessus du seuil (mieux vaut
 95 % de la zone que rien), mais il est alors **dit** dans la description du
 bouton.
 
-Le bouton se **désactive hors ligne**, la raison étant portée par
-`title`/`aria-label` — sauf pendant une préparation en cours, où il sert à
-annuler et doit rester actionnable. Désactiver ne suffit pourtant pas : le
+**« Prête » est vérifié dans Cache Storage.** L'état écrit dans `localStorage`
+ne prouve pas que les tuiles sont rangées : le navigateur peut vider le cache
+sans toucher à `localStorage`, et un téléchargement lancé sans le service worker
+n'alimente aucun cache. Au montage, après chaque préparation et à la prise de
+contrôle du worker, `hors-ligne.js` compte dans `sorties-escalade-tuiles-v1`
+les tuiles du modèle de fond courant. En dessous de `SEUIL_REUSSITE` (50 %) des
+tuiles visées, le bouton affiche « Préparer », même si l'état dit le contraire.
+Les tuiles d'un autre build ne comptent pas. Si la vérification est impossible
+(API absente, erreur), l'état écrit fait foi. Le modèle est le segment
+`/planet/<build>/` ou, pour la forme actuelle `/backup_planet/<build>/{z}/{x}/{y}`,
+le gabarit entier : le préfixe d'URL se déduit alors en coupant avant `{z}`.
+
+Le bouton reste **cliquable une fois la carte préparée** : un nouveau clic
+remet la préparation à jour, et pendant le téléchargement il sert à annuler.
+
+Le bouton se **désactive** dans deux cas, la raison étant portée par
+`title`/`aria-label` : **hors ligne**, et **tant que le service worker ne
+contrôle pas la page** (premières secondes d'une première visite, rechargement
+forcé par Ctrl+F5, navigateur sans service worker). Dans le second cas le
+téléchargement n'alimenterait aucun cache et l'état « Prête » serait faux. Le
+bouton se dégrise tout seul à la prise de contrôle (`controllerchange`). Un
+clic forcé est ignoré par `preparer()`. Pendant une préparation en cours le bouton sert à
+annuler et reste actionnable. Désactiver ne suffit pourtant pas : le
 réseau peut tomber *pendant* le téléchargement, cas le plus réaliste sur la
 route. C'est le plancher ci-dessus qui est le vrai garde-fou.
 
