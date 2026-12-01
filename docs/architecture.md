@@ -199,6 +199,10 @@ pas désigner deux fiches.
 - `pushState` une seule fois, en passant de « aucune fiche » à « une fiche ».
 - `replaceState` pour changer de fiche et pour fermer : aucune entrée
   supplémentaire.
+- Décision : fermer une fiche utilise `replaceState`, ce qui laisse une entrée
+  d'historique « sans fiche ». Conséquence : après ouvrir, fermer, rouvrir,
+  deux retours sont nécessaires pour quitter la page (voir « Limites
+  connues »). `history.back()` a été écarté pour éviter un `popstate` à gérer.
 - Un lien direct n'ajoute rien : l'entrée de chargement porte déjà la clé.
 - Toutes les ouvertures et fermetures passent par `suivrePopup`, façade du
   panneau comprise. La synchro lit l'état réel (DOM) dans une micro-tâche, donc
