@@ -503,7 +503,7 @@ describe('Bouton Préparer : état réel', () => {
 });
 
 // Zone couverte par « Préparer » : un anneau d'une tuile autour de chaque point
-// du lieu, aux zooms 9 à 14. Aucun `bounds` n'est défini sur la source
+// du lieu, aux zooms 7 à 14. Aucun `bounds` n'est défini sur la source
 // OpenFreeMap (voir docs/hors-ligne.md, « Zone couverte ») : c'est la liste des
 // tuiles, calculée par tuilesPourPoints, qui borne le téléchargement. Ce test
 // lance une vraie préparation avec les tuiles simulées (aucun octet d'OpenFreeMap
@@ -569,7 +569,7 @@ describe('Zone du pré-téléchargement', () => {
 
           for (const t of demandees) {
             const [z, x, y] = t.split('/').map(Number);
-            assert.ok(z >= 9 && z <= 14, `${t} : zoom hors de 9 à 14`);
+            assert.ok(z >= 7 && z <= 14, `${t} : zoom hors de 7 à 14`);
             const proche = points.some(([lon, lat]) => {
               const p = tuileDe(lon, lat, z);
               return Math.abs(p.x - x) <= 1 && Math.abs(p.y - y) <= 1;
@@ -581,4 +581,63 @@ describe('Zone du pré-téléchargement', () => {
         }
       });
   }
+
+  // Trou relevé à la mesure : sur mobile la Drôme s'ouvre au zoom 7,9, donc en
+  // tuiles z7, que le pré-téléchargement (alors z9 à z14) ne contenait pas. La
+  // vue initiale doit être dans la liste, z7 et z8 compris.
+  test('la Drôme sur mobile : « Préparer » inclut les tuiles z7-8 de la vue initiale',
+    { timeout: 120000 }, async () => {
+      const { contexte, page } = await nouveauContexte(navigateur, {
+        viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block',
+      });
+      try {
+        await page.addInitScript(() => {
+          let controleur = null;
+          Object.defineProperty(navigator.serviceWorker, 'controller', { configurable: true, get: () => controleur });
+          window.__donnerControle = () => {
+            controleur = {};
+            navigator.serviceWorker.dispatchEvent(new Event('controllerchange'));
+          };
+        });
+        const initiales = new Set();
+        const demandees = new Set();
+        let enregistrer = false;
+        await page.route('https://tiles.openfreemap.org/**', (route) => {
+          const url = route.request().url();
+          if (!/\.pbf(\?|$)/.test(url)) return route.continue();
+          const m = /\/backup_planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+          if (m) (enregistrer ? demandees : initiales).add(`${m[1]}/${m[2]}/${m[3]}`);
+          return route.fulfill({ status: 200, body: 'x' });
+        });
+        await exposerCarte(page);
+        await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+        await attendreCarte(page);
+        // Laisse la carte demander toutes les tuiles de sa vue initiale. Les
+        // réponses sont simulées : on attend l'arrêt du mouvement, pas la fin
+        // d'un chargement qui pourrait ne jamais être « complet ».
+        await page.waitForFunction(() => !window.__carteTest.isMoving(), { timeout: 10000 });
+        await page.waitForTimeout(1500);
+
+        assert.ok([...initiales].some((t) => Number(t.split('/')[0]) <= 8),
+          'La vue initiale de la Drôme sur mobile devrait demander des tuiles z7-8 : '
+          + 'son zoom d\'ouverture a changé, adapter ce test (viewport ou lieu)');
+
+        await page.waitForSelector('.btn-preparer');
+        await page.evaluate(() => window.__donnerControle());
+        await page.waitForFunction(() => !document.querySelector('.btn-preparer').disabled, { timeout: 5000 });
+        enregistrer = true;
+        await page.click('.btn-preparer');
+        await page.waitForFunction(
+          () => /^(Préparer|Prête|Échec|Repréparer)$/.test(document.querySelector('.btn-preparer').textContent),
+          { timeout: 90000 },
+        );
+        enregistrer = false;
+
+        const manquantes = [...initiales].filter((t) => !demandees.has(t));
+        assert.deepEqual(manquantes, [],
+          `Tuiles de la vue initiale absentes du pré-téléchargement : ${manquantes.join(', ')}`);
+      } finally {
+        await contexte.close();
+      }
+    });
 });

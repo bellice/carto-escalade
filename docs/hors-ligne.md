@@ -74,11 +74,13 @@ coupait le titre de la sortie et déformait le lien de retour.
 - **Disques autour des points, pas le rectangle englobant** : le bbox complet
   de la sortie Drôme représente ~13 000 tuiles / ~650 Mo. Les falaises sont
   des points dispersés : un anneau de ±1 tuile autour de chacun, dédupliqué,
-  tombe à **463 tuiles / ~21 Mo** — mesuré, ~9 s en wifi.
-- **z9 à z14 seulement** : la source OpenFreeMap déclare `maxzoom: 14`.
-  Au-delà, aucune tuile n'existe (MapLibre sur-zoome celle de z14) —
-  pré-charger z15/z16 ne téléchargerait que des 404. z9–14 couvre donc
-  **tous** les niveaux de zoom atteignables.
+  tombe à **487 tuiles / ≈ 21,3 Mo** (z7 à z14, voir plus bas le coût réel par
+  lieu).
+- **z7 à z14** : la source OpenFreeMap déclare `maxzoom: 14`. Au-delà, aucune
+  tuile n'existe (MapLibre sur-zoome celle de z14) — pré-charger z15/z16 ne
+  téléchargerait que des 404. Le plancher est z7 : la vue d'ensemble de la
+  Drôme sur mobile s'ouvre au zoom 7,9, donc en tuiles z7 (voir « Zone
+  couverte »). z6 n'est pas inclus, voir « Dette » plus bas.
 - Les **glyphes** (plages latines) sont inclus : sans eux, un fond hors-ligne
   s'afficherait sans aucun nom de lieu.
 - L'URL des tuiles contient l'horodatage du build planète OpenFreeMap
@@ -125,40 +127,86 @@ fait foi. Les URLs se reconstruisent à partir du gabarit entier enregistré
 `https://tiles.openfreemap.org/backup_planet` dont les `bounds` couvrent le
 monde entier (relevé en décembre 2026). Ce qui borne le téléchargement est la
 liste de tuiles de `tuilesPourPoints` : un anneau d'une tuile autour de chaque
-point du lieu (falaises, parkings, gîte), aux zooms 9 à 14. Un `bounds` sur la
+point du lieu (falaises, parkings, gîte), aux zooms 7 à 14. Un `bounds` sur la
 source ne changerait pas cette liste, il ne limite que les tuiles demandées par
 la carte en s'affichant. Il couperait en plus le fond de carte au bord de
 l'emprise des points, alors que la vue initiale la dépasse. Pour ces deux
 raisons aucun `bounds` n'a été ajouté.
 
-Ce que la liste contient, par lieu :
+Ce que la liste contient, par lieu, avec le coût réel (tailles de tuiles
+échantillonnées sur OpenFreeMap, build 20261122, en Mo décodés, soit la place
+occupée dans le cache ; le transfert compressé en fait environ 65 %) :
 
-| Lieu | Points | Tuiles | dont hors de l'emprise des points |
-|---|---|---|---|
-| vallee-drome-diois | 145 | 463 | 91 (20 %) |
-| presquile-crozon | 64 | 99 | 67 (68 %) |
-| dentelles-montmirail | 55 | 66 | 55 (83 %) |
-| cassis-ciotat | 117 | 133 | 67 (50 %) |
+| Lieu | Points | Tuiles | Taille réelle | Avant z7-8 (z9-14) | dont hors de l'emprise des points |
+|---|---|---|---|---|---|
+| vallee-drome-diois | 145 | 487 | ≈ 21,3 Mo | 463 tuiles, ≈ 14,6 Mo | 111 (23 %) |
+| presquile-crozon | 64 | 117 | ≈ 4,8 Mo | 99 tuiles, ≈ 3,3 Mo | 83 (71 %) |
+| dentelles-montmirail | 55 | 84 | ≈ 10,1 Mo | 66 tuiles, ≈ 5,0 Mo | 71 (85 %) |
+| cassis-ciotat | 117 | 151 | ≈ 10,2 Mo | 133 tuiles, ≈ 5,9 Mo | 83 (55 %) |
+
+Les tailles viennent des tuiles réelles : la Drôme a été mesurée de z6 à z10
+en entier, et sur 12 tuiles par zoom de z11 à z14 ; pour les autres lieux
+seuls quelques zooms ont été échantillonnés, z11 et z13 sont interpolés. Elles
+varient d'un lieu à l'autre (Crozon, très maritime, pèse 110 Ko par tuile z7
+contre 286 Ko pour la Drôme). L'ancien chiffre de « ~21 Mo » pour la Drôme
+venait d'une estimation à 45 Ko par tuile appliquée à 463 tuiles ; la
+préparation z9-14 pesait en réalité ≈ 14,6 Mo, c'est le passage à z7 qui amène
+la Drôme à ≈ 21,3 Mo.
+
+**Le coût dépend du zoom, pas du nombre de tuiles.** Une tuile z6 à z9 pèse de
+240 à 290 Ko (Drôme), une tuile z10 environ 130 Ko, z12 environ 27 Ko, z14
+environ 14 Ko. Ajouter z7 et z8 n'ajoute que 24 tuiles à la Drôme (+5 %), mais
++6,6 Mo (+45 %). Le contrôle d'espace de « Préparer » (`octetsEstimes`,
+`hors-ligne.js`) estime donc par palier : 250 Ko par tuile de z9 et moins,
+100 Ko de z10 à z12, 20 Ko de z13 et z14, plus 45 Ko par glyphe. Ces paliers
+arrondissent au-dessus : la Drôme est estimée à ≈ 28,0 Mo pour ≈ 21,3 Mo
+réels, Crozon à ≈ 11,9 Mo pour ≈ 4,8 Mo, les Dentelles à 10,0 Mo pour 10,1 Mo. Le contrôle sert à refuser un quota
+manifestement trop juste, une marge ne coûte rien. L'ancien tarif unique de
+45 Ko sous-estimait les Dentelles de 2,7 fois. Un test statique vérifie que
+l'estimation reste entre 0,9 et 3 fois la taille réelle de chaque lieu.
 
 « Hors de l'emprise » désigne les tuiles qui ne touchent pas le rectangle
 englobant des points. Il y en a par construction : au zoom 9 une tuile mesure
-une cinquantaine de kilomètres, l'anneau déborde donc de 60 à 100 km autour du
-lieu ; aux zooms élevés il reste à 1 ou 2 km. Ces tuiles donnent le contexte
+une cinquantaine de kilomètres et au zoom 7 plus de deux cents, l'anneau
+déborde donc de plusieurs centaines de kilomètres autour du lieu au zoom le plus
+bas ; aux zooms élevés il reste à 1 ou 2 km. Ces tuiles donnent le contexte
 autour des points, sans elles la carte hors ligne serait blanche dès qu'on
 s'écarte d'un point.
 
-Couverture mesurée côté carte (Chromium, vue initiale, puis les quatre coins de
-la zone atteignable `setMaxBounds` au même zoom) : la vue initiale est dans la
-liste partout, **sauf sur mobile pour la Drôme**. À 390 px de large la carte
-s'ouvre au zoom 7,9 et demande des tuiles z7, que la liste (z9 à z14) ne
-contient pas : elles ne sont en cache que si la page a déjà été affichée en
-ligne sur l'appareil. Parmi les tuiles demandées en tout (vue initiale et quatre
-coins), quelques-unes restent hors liste : 3 sur 15 pour la Drôme sur bureau,
-2 sur 8 aux Dentelles sur bureau, 3 sur 12 à Crozon sur mobile. Un
-test, « Zone du pré-téléchargement », lance une préparation avec des tuiles
-simulées et vérifie que les URLs demandées sont exactement celles de
-`tuilesPourPoints`, toutes à une tuile d'un point du lieu, sur les quatre
-lieux.
+Couverture mesurée côté carte (Chromium, vue initiale, quatre coins de la zone
+atteignable `setMaxBounds` au même zoom, puis dézoom maximal, sur huit cas
+lieu × écran, 115 tuiles) : avec z9-14 la liste en contenait 73 %, avec z7-14 elle
+en contient 87 %. La **vue initiale est maintenant couverte partout** (38 tuiles
+sur 38). Elle ne l'était pas sur mobile pour la Drôme : à 390 px de large la
+carte s'ouvre au zoom 7,9 et demande des tuiles z7, que l'ancienne liste ne
+contenait pas, alors que « Préparer » cliqué dès la première visite laisse la
+vue initiale hors du cache (le worker ne contrôlait pas encore la page). Le
+dézoom maximal passe de 22 à 32 tuiles sur 36. Un test, « Zone du
+pré-téléchargement », lance une préparation avec des tuiles simulées et vérifie
+que les URLs demandées sont exactement celles de `tuilesPourPoints` (z7 à z14,
+toutes à une tuile d'un point du lieu, sur les quatre lieux) ; un second vérifie
+que les tuiles z7-8 de la vue initiale de la Drôme sur mobile y figurent.
+
+**Dette connue.**
+
+- **Dézoom maximal de la Drôme sur mobile** : la carte descend jusqu'au zoom
+  6,9, donc en tuiles z6, absentes de la liste (0 tuile sur 4). Les ajouter coûte
+  ≈ 3 Mo de plus pour la Drôme (≈ 24,5 Mo en tout), pour un cas rare : z6 est
+  écarté.
+- **Variante moins coûteuse, non réalisée** : au lieu de z7-8 pour tous les
+  points, ne précharger que les tuiles de la **vue initiale** et du **dézoom
+  maximal** de la vraie carte (de l'ordre de 8 à 12 tuiles par lieu). Elle
+  coûterait environ 2 à 3 Mo pour la Drôme au lieu de 6,6, et couvrirait le z6 de
+  la Drôme sur mobile. Elle demande de lire le zoom et les limites de la carte au
+  moment de préparer, donc plus de code et un résultat qui dépend de l'écran.
+- **Anneau 2** : écarté. Il fermerait les coins de la zone atteignable surtout
+  sur bureau, pour +5 à +15 Mo par lieu (z9-14) ou +9 à +31 Mo (z7-14).
+- **Préparations déjà faites en z9-14** : elles restent affichées « Prête »
+  (la vérification exige 50 % des tuiles de la liste actuelle, et elles en
+  contiennent de 79 % aux Dentelles à 95 % pour la Drôme) sans les tuiles z7-8.
+  Un nouveau clic sur le bouton les ajoute.
+- **Tailles par lieu non mesurées en entier** : seule la Drôme l'a été de z6 à
+  z10 ; les autres lieux reposent sur des échantillons et des interpolations.
 
 Le bouton reste **cliquable une fois la carte préparée** : un nouveau clic
 remet la préparation à jour, et pendant le téléchargement il sert à annuler.

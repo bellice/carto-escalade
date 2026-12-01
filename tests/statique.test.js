@@ -19,6 +19,7 @@ import {
   slugFalaise, slugsFalaises,
 } from '../assets/js/donnees.js';
 import { popupFalaise } from '../assets/js/popups.js';
+import { octetsEstimes, tuilesPourPoints } from '../assets/js/hors-ligne.js';
 import { construireHistogramme } from '../assets/js/histogramme.js';
 import { construireDetailVoies } from '../assets/js/detail-voies.js';
 
@@ -1653,4 +1654,29 @@ describe('Slugs des falaises', () => {
       }
     });
   }
+});
+
+// Le contrôle d'espace de « Préparer » estime la taille de la zone avant de la
+// télécharger. Un tarif unique de 45 Ko par tuile sous-estimait de 2,7 fois les
+// Dentelles de Montmirail : les tuiles de zoom bas pèsent 10 à 20 fois celles
+// de z14. Les tailles réelles ci-dessous ont été mesurées en décembre 2026
+// (OpenFreeMap, build 20261122, tuiles z7 à z14 de chaque lieu, en Mo décodés).
+describe('Pré-téléchargement : estimation de taille', () => {
+  const MESURE_MO = {
+    'vallee-drome-diois': 21.3, 'presquile-crozon': 4.8, 'dentelles-montmirail': 10.1, 'cassis-ciotat': 10.2,
+  };
+  for (const [lieu, reel] of Object.entries(MESURE_MO)) {
+    test(`${lieu} : l'estimation reste proche de la taille réelle (${reel} Mo), par excès`, async () => {
+      const points = JSON.parse(await lire(`${lieu}/data.geojson`)).features.map((f) => f.geometry.coordinates);
+      const estime = octetsEstimes(tuilesPourPoints(points)) / 1024 / 1024;
+      assert.ok(estime >= reel * 0.9 && estime <= reel * 3,
+        `${lieu} : ${estime.toFixed(1)} Mo estimés pour ${reel} Mo mesurés (attendu entre 0,9 et 3 fois)`);
+    });
+  }
+
+  test('la liste des tuiles commence à z7 et s\'arrête à z14', async () => {
+    const points = JSON.parse(await lire('vallee-drome-diois/data.geojson')).features.map((f) => f.geometry.coordinates);
+    const zooms = new Set([...tuilesPourPoints(points)].map((t) => Number(t.split('/')[0])));
+    assert.deepEqual([...zooms].sort((a, b) => a - b), [7, 8, 9, 10, 11, 12, 13, 14]);
+  });
 });

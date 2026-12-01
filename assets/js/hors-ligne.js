@@ -13,17 +13,23 @@
 // Mesuré sur la sortie Drôme (bbox ~60x31 km) : le rectangle complet
 // représente ~13 000 tuiles / ~650 Mo — inutilisable. Les falaises sont des
 // POINTS dispersés, pas une surface : ne garder qu'un disque de quelques
-// tuiles autour de chacun (dédupliqué entre points proches) tombe à ~460
-// tuiles / ~21 Mo, soit une dizaine de secondes en wifi. C'est ce qui rend
-// la fonctionnalité viable.
+// tuiles autour de chacun (dédupliqué entre points proches) tombe à ~490
+// tuiles / ~21 Mo. C'est ce qui rend la fonctionnalité viable.
 //
 // POURQUOI S'ARRÊTER À z14
 // La source OpenFreeMap déclare maxzoom 14 : au-delà, aucune tuile n'existe,
 // MapLibre réutilise celle de z14 en la sur-zoomant. Pré-charger z15/z16
-// téléchargerait donc des 404 — z9..z14 couvre TOUS les niveaux de zoom
-// atteignables, y compris le plus fort.
+// téléchargerait donc des 404 — z14 est le plus fort niveau atteignable.
+//
+// POURQUOI COMMENCER À z7
+// La vue d'ensemble d'un lieu s'ouvre à des zooms bas : 7,9 sur mobile pour la
+// Drôme, donc en tuiles z7, et le dézoom maximal descend à 6,9 (mesuré). Avec
+// z9 pour plancher, ces vues restaient sans tuile tant que la page n'avait pas
+// été affichée en ligne sur l'appareil. Les tuiles de zoom bas sont peu
+// nombreuses (24 de plus pour la Drôme) mais lourdes (~285 Ko chacune). z6 est
+// écarté : 3 Mo de plus pour le seul dézoom maximal de la Drôme sur mobile.
 
-const ZOOM_MIN = 9;
+const ZOOM_MIN = 7;
 const ZOOM_MAX = 14;   // = maxzoom de la source ; au-delà MapLibre sur-zoome
 const MARGE_TUILES = 1; // anneau autour de chaque point (1 => carré 3x3)
 const PARALLELE = 4;    // requêtes simultanées : maximum toléré par OpenFreeMap pour un téléchargement hors-ligne (openfreemap.org/tos)
@@ -55,8 +61,8 @@ function tuileDe(lon, lat, z) {
 // ne les compte (et ne les télécharge) qu'une fois.
 // EXPORTÉ sans être importé par un autre module du site, et c'est voulu :
 // fonction pure, appelée depuis un script d'analyse pour chiffrer
-// l'empreinte hors-ligne d'un lieu AVANT de le publier (99 tuiles pour
-// Pen-Hir, 463 pour la Drôme). Sans l'export il faudrait dupliquer le
+// l'empreinte hors-ligne d'un lieu AVANT de le publier (117 tuiles pour
+// Crozon, 487 pour la Drôme). Sans l'export il faudrait dupliquer le
 // calcul, et les deux chiffres finiraient par diverger.
 export function tuilesPourPoints(points, zMin = ZOOM_MIN, zMax = ZOOM_MAX, marge = MARGE_TUILES) {
   const tuiles = new Set();
@@ -76,6 +82,27 @@ export function tuilesPourPoints(points, zMin = ZOOM_MIN, zMax = ZOOM_MAX, marge
     }
   }
   return tuiles;
+}
+
+// Taille estimée des tuiles, pour prévenir AVANT de lancer si le quota est
+// manifestement trop juste. Elle dépend du zoom : les tuiles de zoom bas
+// couvrent des régions entières et pèsent de 10 à 20 fois celles de z14.
+// Mesuré sur la Drôme (moyenne décodée, tuiles réelles) : z6-z9 de 240 à
+// 290 Ko, z10 128, z11 63, z12 27, z13 13, z14 14. Les paliers arrondissent
+// au-dessus : le contrôle sert à refuser un quota insuffisant, une marge
+// de sécurité ne coûte rien. Un tarif unique de 45 Ko, lui, sous-estimait de
+// 2,7 fois les Dentelles de Montmirail. Les glyphes gardent 45 Ko chacun (non
+// mesuré). EXPORTÉ pour les tests.
+const KO_GLYPHE = 45;
+function koParTuile(z) {
+  if (z <= 9) return 250;
+  if (z <= 12) return 100;
+  return 20;
+}
+export function octetsEstimes(tuiles, nbGlyphes = 0) {
+  let ko = nbGlyphes * KO_GLYPHE;
+  for (const t of tuiles) ko += koParTuile(Number(t.split('/')[0]));
+  return ko * 1024;
 }
 
 // Gabarit d'URL des tuiles vectorielles, tel que MapLibre l'utilise vraiment.
@@ -405,7 +432,7 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
       // navigateur évincer, au pire, la coquille elle-même.
       if (navigator.storage && navigator.storage.estimate) {
         const { quota = 0, usage = 0 } = await navigator.storage.estimate();
-        const besoin = urls.length * 45 * 1024; // ~45 Ko/tuile, mesuré sur la zone
+        const besoin = octetsEstimes(tuiles, urls.length - urlsTuiles.length);
         if (quota && quota - usage < besoin) {
           // enCours remis à false AVANT poser : c'est lui qui décide si le
           // bouton doit être désactivé (voir poser).
