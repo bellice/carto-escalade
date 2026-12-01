@@ -23,7 +23,7 @@ protègent, pas ici.
   documentation du dépôt, on n'y renonce pas pour gagner des octets.
 - **Tests avant tout push.** `test:statique` (structure du dépôt,
   `_config.yml`, service worker, ~2 s) à chaque push. `test:parcours`
-  (Playwright, bout en bout, ~3 min) dès que le push touche `assets/`, un
+  (Playwright, bout en bout, ~3 min 40) dès que le push touche `assets/`, un
   `index.html` ou un `data.geojson` ; inutile pour un changement de doc seul.
 
 ## Composants et JavaScript

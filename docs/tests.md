@@ -3,7 +3,7 @@
 ```sh
 npm install             # une fois (Playwright, dépendance de TEST uniquement)
 npm run test:statique   # ~0,1 s, sans navigateur
-npm test                # + parcours navigateur (~3 min, connexion requise)
+npm test                # + parcours navigateur (~3 min 40, 2 processus, connexion requise)
 ```
 
 Chaque test correspond à une régression réellement survenue, pas à une

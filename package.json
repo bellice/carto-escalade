@@ -8,7 +8,7 @@
     "generer": "node outils/generer-pages.js --ecrire",
     "test": "npm run test:statique && npm run test:parcours",
     "test:statique": "node --test tests/statique.test.js",
-    "test:parcours": "node --test --test-concurrency=1 tests/parcours.test.js"
+    "test:parcours": "node --test --test-concurrency=2 \"tests/parcours/*.test.js\""
   },
   "devDependencies": {
     "playwright": "^1.62.1"
