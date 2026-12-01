@@ -192,23 +192,52 @@ function mettreEnCache(request, response) {
   return caches.open(cachePour(request)).then((cache) => cache.put(request, copie));
 }
 
+// La réponse revalidée diffère-t-elle de celle qu'on a en cache ? ETag, à
+// défaut Last-Modified. Sans l'un ni l'autre des deux côtés on ne peut pas le
+// savoir : on ne dit rien plutôt que d'alerter à tort.
+function aChange(enCache, reponse) {
+  for (const entete of ['etag', 'last-modified']) {
+    const avant = enCache.headers.get(entete);
+    const apres = reponse.headers.get(entete);
+    if (avant && apres) return avant !== apres;
+  }
+  return false;
+}
+
+// Avertit les pages ouvertes qu'une ressource locale a changé : elles tournent
+// sur l'ancienne version (servie par le cache pendant la revalidation) et
+// proposent de recharger (voir sw-client.js). updatefound ne couvre pas ce
+// cas : il ne se déclenche que si sw.js lui-même change, ce qu'un déploiement
+// ordinaire ne fait pas.
+function prevenirPages(url) {
+  return self.clients.matchAll({ type: 'window' })
+    .then((pages) => pages.forEach((page) => page.postMessage({ type: 'contenu-modifie', url })))
+    .catch(() => {});
+}
+
 // Sert le cache immédiatement, rafraîchit en arrière-plan pour la PROCHAINE
 // visite. Couvre coquille locale, données et style du fond : sans ça, un
 // cache-first pur servait le code indéfiniment tant que CACHE_NAME n'était
 // pas bumpé — des visiteurs ne recevaient plus aucune mise à jour.
-function repondreEnRevalidant(event) {
+// `signaler` : prévenir les pages si la ressource a changé (ressources du site
+// seulement : le style du fond de carte, lui, change sans que ce soit une
+// nouvelle version du site).
+function repondreEnRevalidant(event, signaler = false) {
   // cache: 'no-cache' force la revalidation reseau (avec le serveur, pas
   // avec le cache HTTP du navigateur) : sans ça, le HTTP cache du navigateur
   // (Cache-Control/heuristique sur Last-Modified — GitHub Pages en envoie)
   // peut renvoyer une reponse deja obsolete sans le moindre aller-retour
   // reseau, ce qui annulerait le rafraichissement voulu ici.
+  const enCache = caches.match(event.request);
   const rafraichir = fetch(event.request, { cache: 'no-cache' })
-    .then((reponse) => mettreEnCache(event.request, reponse).then(() => reponse))
+    .then((reponse) => enCache.then((ancienne) => mettreEnCache(event.request, reponse).then(() => {
+      if (signaler && ancienne && reponse.ok && aChange(ancienne, reponse)) {
+        return prevenirPages(event.request.url);
+      }
+    })).then(() => reponse))
     .catch(() => null);
   event.waitUntil(rafraichir);
-  event.respondWith(
-    caches.match(event.request).then((enCache) => enCache || rafraichir)
-  );
+  event.respondWith(enCache.then((ancienne) => ancienne || rafraichir));
 }
 
 self.addEventListener('fetch', (event) => {
@@ -242,7 +271,7 @@ self.addEventListener('fetch', (event) => {
     // coquille suivait avant un cache-first PUR, sans jamais se rafraîchir
     // tant que CACHE_NAME n'était pas bumpé à la main (voir le commentaire
     // sur CACHE_NAME en tête de fichier pour le pourquoi de ce changement).
-    repondreEnRevalidant(event);
+    repondreEnRevalidant(event, true);
     return;
   }
 

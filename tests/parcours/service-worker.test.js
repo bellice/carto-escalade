@@ -9,10 +9,13 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 
 import { demarrerServeur } from '../serveur.js';
-import { CHEMIN_SORTIE, exposerCarte, attendreCarte, nouveauContexte } from '../aide-carte.js';
+import {
+  CHEMIN_SORTIE, exposerCarte, attendreCarte, attendreControle, nouveauContexte,
+} from '../aide-carte.js';
 
 const MOTEURS = { chromium, firefox, webkit };
 const SW_DEPOT = fileURLToPath(new URL('../../sw.js', import.meta.url));
+const UTILS_DEPOT = fileURLToPath(new URL('../../assets/js/utils.js', import.meta.url));
 
 // Un moteur absent de la machine (navigateur non installé) fait sauter ses
 // tests au lieu de rougir toute la suite.
@@ -55,6 +58,10 @@ describe('Première visite', () => {
         );
         // Le worker finit par prendre la main sans que la page ait été rechargée.
         await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), { timeout: 45000 });
+        // La prise de contrôle du premier worker n'est pas une mise à jour.
+        await page.waitForTimeout(1500);
+        assert.equal(await page.evaluate(() => Boolean(document.querySelector('.bandeau-maj'))), false,
+          'Aucun bandeau de mise à jour sur une première visite');
       } finally {
         await contexte.close();
         await serveur.arreter();
@@ -90,6 +97,108 @@ describe('Installation tolérante', () => {
         assert.ok(cache.urls.includes('/assets/js/carte.js'),
           'Les fichiers présents doivent être mis en cache malgré l\'entrée absente');
         assert.ok(!cache.urls.includes('/assets/js/fichier-absent.js'));
+      } finally {
+        await contexte.close();
+        await serveur.arreter();
+      }
+    });
+});
+
+describe('Mise à jour', () => {
+  // Visite initiale d'une page contrôlée par le worker : attend que le worker
+  // contrôle la page et que son installation (routes comprises) soit finie.
+  async function premiereVisite(page, serveur) {
+    await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.maplibregl-canvas', { timeout: 45000 });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await attendreControle(page);
+    await page.waitForTimeout(1500);
+  }
+  const bandeau = (page) => page.evaluate(() => {
+    const b = document.querySelector('.bandeau-maj');
+    return b && {
+      role: b.getAttribute('role'),
+      nom: b.getAttribute('aria-label'),
+      texte: b.querySelector('[role="status"]')?.textContent,
+      bouton: b.querySelector('button')?.textContent,
+    };
+  });
+
+  // Déploiement ordinaire : sw.js est identique, un fichier du site change. Le
+  // stale-while-revalidate sert l'ancienne version au premier rechargement ;
+  // le worker le voit en revalidant (ETag) et prévient la page. updatefound ne
+  // se déclenche pas dans ce cas.
+  for (const nom of Object.keys(MOTEURS)) {
+    test(`${nom} : un fichier du site modifié fait apparaître le bandeau, Recharger recharge`,
+      { timeout: 150000 }, async (t) => {
+        if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
+        const surcharges = new Map();
+        const serveur = await demarrerServeur({ surcharges });
+        const { contexte, page } = await nouveauContexte(navigateurs[nom], { serviceWorkers: 'allow' });
+        try {
+          await premiereVisite(page, serveur);
+
+          // Pas de bandeau à chaque chargement : un rechargement sans
+          // déploiement n'en montre pas.
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('.maplibregl-canvas', { timeout: 45000 });
+          await page.waitForTimeout(2500);
+          assert.equal(await bandeau(page), null, 'Aucun bandeau sans nouvelle version');
+
+          // « Déploiement » : utils.js change sur le serveur, sw.js reste identique.
+          surcharges.set('/assets/js/utils.js', `${await readFile(UTILS_DEPOT, 'utf8')}\n// version 2\n`);
+          // Chromium et Firefox : le premier rechargement suffit. Le WebKit de
+          // Playwright fait passer un rechargement sur deux hors du worker
+          // (ses sous-ressources viennent alors du réseau ou de son cache
+          // mémoire, sans revalidation) : on recharge jusqu'à ce qu'un
+          // chargement passe par le worker, au plus quatre fois.
+          let vu = false;
+          for (let essai = 0; essai < 4 && !vu; essai++) {
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            vu = await page.waitForSelector('.bandeau-maj', { timeout: 8000 }).then(() => true, () => false);
+          }
+          assert.ok(vu, 'Le bandeau doit apparaître après un déploiement');
+          // Le texte arrive après l'insertion de la zone (annonce lecteur d'écran).
+          await page.waitForFunction(
+            () => document.querySelector('.bandeau-maj [role="status"]')?.textContent, { timeout: 5000 });
+
+          assert.deepEqual(await bandeau(page), {
+            role: 'region', nom: 'Mise à jour du site',
+            texte: 'Nouvelle version disponible.', bouton: 'Recharger',
+          });
+
+          // Recharger recharge vraiment la page : le marqueur posé avant le
+          // clic disparaît, et le bandeau ne revient pas (le cache est à jour).
+          await page.evaluate(() => { window.__avantRecharge = true; });
+          await Promise.all([page.waitForEvent('load'), page.click('.bandeau-maj button')]);
+          assert.equal(await page.evaluate(() => window.__avantRecharge), undefined,
+            'Le clic sur Recharger doit recharger la page');
+          await page.waitForSelector('.maplibregl-canvas', { timeout: 45000 });
+          await page.waitForTimeout(2500);
+          assert.equal(await bandeau(page), null, 'Après rechargement, plus de bandeau : le cache est à jour');
+        } finally {
+          await contexte.close();
+          await serveur.arreter();
+        }
+      });
+  }
+
+  // sw.js lui-même change : updatefound, puis controllerchange quand le nouveau
+  // worker (skipWaiting + claim) prend la main.
+  test('un nouveau sw.js fait apparaître le bandeau (updatefound, controllerchange)',
+    { timeout: 150000 }, async () => {
+      const surcharges = new Map();
+      const serveur = await demarrerServeur({ surcharges });
+      const { contexte, page } = await nouveauContexte(navigateurs.chromium, { serviceWorkers: 'allow' });
+      try {
+        await premiereVisite(page, serveur);
+        assert.equal(await bandeau(page), null);
+
+        surcharges.set('/sw.js', `${await readFile(SW_DEPOT, 'utf8')}\n// version 2\n`);
+        // registration.update() part à chaque chargement (sw-client.js).
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.bandeau-maj', { timeout: 30000 });
+        assert.equal((await bandeau(page)).bouton, 'Recharger');
       } finally {
         await contexte.close();
         await serveur.arreter();

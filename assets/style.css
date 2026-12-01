@@ -297,3 +297,45 @@ a:visited { color: var(--forest); }
     color: var(--clay);
   }
 }
+
+/* Bandeau « Nouvelle version disponible » (voir sw-client.js), sur l'accueil
+   et sur les pages carte, d'où sa place dans la seule feuille que toutes
+   chargent. Barre fixe en haut, au-dessus de l'en-tête de la carte (z-index 10)
+   et de son lien d'évitement (100) : elle masque l'en-tête jusqu'au clic sur
+   « Recharger ». Hauteur de 44px, cible tactile comprise. Pas d'animation :
+   rien à désactiver pour prefers-reduced-motion. */
+.bandeau-maj {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: var(--forest-dark);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: var(--fs-base);
+}
+.bandeau-maj p {
+  margin: 0;
+}
+.bandeau-maj button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--paper);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+/* Le repli de focus du site (2px --forest) disparaîtrait sur ce fond. */
+.bandeau-maj :focus-visible {
+  outline-color: var(--paper);
+}

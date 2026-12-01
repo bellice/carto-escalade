@@ -17,6 +17,50 @@ function servieParVite() {
     .some((s) => (s.getAttribute('src') || '').includes('/@vite/'));
 }
 
+// Bandeau « Nouvelle version disponible ». Affiché seulement quand une nouvelle
+// version est détectée (jamais à chaque chargement), et il reste jusqu'au
+// clic : un toast qui s'efface se rate en quelques secondes. Un seul bandeau,
+// même si plusieurs signaux arrivent. Le texte est posé après l'insertion :
+// un lecteur d'écran annonce le contenu d'une zone role="status" qui change,
+// et ignore une zone déjà remplie à son apparition.
+function afficherBandeauMaj() {
+  if (document.querySelector('.bandeau-maj')) return;
+  const bandeau = document.createElement('div');
+  bandeau.className = 'bandeau-maj';
+  bandeau.setAttribute('role', 'region');
+  bandeau.setAttribute('aria-label', 'Mise à jour du site');
+  const message = document.createElement('p');
+  message.setAttribute('role', 'status');
+  const bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.textContent = 'Recharger';
+  bouton.addEventListener('click', () => window.location.reload());
+  bandeau.append(message, bouton);
+  document.body.prepend(bandeau);
+  message.textContent = 'Nouvelle version disponible.';
+}
+
+// Trois signaux, pour deux sortes de mises à jour :
+// - sw.js a changé (updatefound, puis controllerchange quand le nouveau worker
+//   prend la main) : la page tourne sur du code que l'ancien worker avait servi ;
+// - un fichier du site a changé alors que sw.js est identique, le cas d'un
+//   déploiement ordinaire : le worker le détecte en revalidant et prévient les
+//   pages par message (voir prevenirPages dans sw.js).
+// controllerchange se déclenche aussi à la toute première prise de contrôle,
+// qui n'est pas une mise à jour : on l'ignore tant que la page n'avait pas de
+// worker. Écouteurs posés tout de suite, pas à load : un worker déjà actif peut
+// envoyer son message pendant le chargement.
+function surveillerMisesAJour() {
+  let etaitControlee = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (etaitControlee) afficherBandeauMaj();
+    etaitControlee = true;
+  });
+  navigator.serviceWorker.addEventListener('message', (evenement) => {
+    if (evenement.data && evenement.data.type === 'contenu-modifie') afficherBandeauMaj();
+  });
+}
+
 export function enregistrerServiceWorker(chemin, options) {
   if (!('serviceWorker' in navigator)) return;
   if (servieParVite()) {
@@ -24,6 +68,7 @@ export function enregistrerServiceWorker(chemin, options) {
       .then((regs) => regs.forEach((r) => r.unregister()));
     return;
   }
+  surveillerMisesAJour();
   // Enregistré après l'événement load : l'installation télécharge une
   // cinquantaine de fichiers (plus les routes/), qui n'ont pas à se disputer
   // le réseau avec le démarrage de la page. load n'attend ni le style ni les
@@ -38,6 +83,19 @@ export function enregistrerServiceWorker(chemin, options) {
     // déclencher cette détection plus tôt, pas à changer ce qui se passe
     // une fois détectée.
     registration.update();
+    // Un nouveau worker en cours d'installation alors que la page est déjà
+    // contrôlée est une mise à jour ; à la toute première installation il n'y
+    // a pas de contrôleur, donc pas de bandeau. L'état est lu ici, à
+    // updatefound, et non à « installed » : WebKit fait déjà du nouveau worker
+    // le contrôleur à ce moment-là, même pour la première installation.
+    registration.addEventListener('updatefound', () => {
+      const nouveau = registration.installing;
+      const miseAJour = Boolean(navigator.serviceWorker.controller);
+      if (!nouveau || !miseAJour) return;
+      nouveau.addEventListener('statechange', () => {
+        if (nouveau.state === 'installed') afficherBandeauMaj();
+      });
+    });
     // Revérifie aussi au retour sur l'onglet : ce site se prépare parfois la
     // veille et se rouvre plusieurs jours après, au pied d'une falaise —
     // sans ça, un déploiement survenu entre-temps n'était détecté qu'à la

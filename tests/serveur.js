@@ -9,6 +9,7 @@
 // dessus — piège rencontré en vrai, avec quatre serveurs sur le même port et
 // des résultats de test incohérents.
 
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -58,6 +59,9 @@ export function demarrerServeur({ surcharges = new Map() } = {}) {
         : await readFile(absolu);
       res.writeHead(200, {
         'content-type': TYPES[extname(absolu).toLowerCase()] || 'application/octet-stream',
+        // GitHub Pages envoie un ETag : le service worker s'en sert pour
+        // savoir qu'une ressource a changé (voir aChange dans sw.js).
+        etag: `"${createHash('sha1').update(contenu).digest('hex')}"`,
         // Sans cela, le cache HTTP du navigateur peut masquer une
         // modification entre deux assertions du même test.
         'cache-control': 'no-store',
