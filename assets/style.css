@@ -278,6 +278,25 @@ a:visited { color: var(--forest); }
   color: var(--muted);
 }
 
+/* Répartition des voies d'un lieu en trois niveaux (5 et moins, 6, 7 et plus) :
+   un trait de 6px dont chaque segment a la largeur de sa part, son pourcentage
+   écrit dessous. Du SVG (largeurs en attributs) : la CSP des pages interdit les
+   styles en ligne. Trois teintes du vert du site, du clair au foncé : une
+   grandeur ordonnée, pas des catégories. Le texte porte l'information, la
+   teinte n'est qu'un repère. */
+.niveaux {
+  display: block;
+  margin-top: 10px;
+}
+.niveaux .n1 { fill: var(--forest); fill-opacity: 0.35; }
+.niveaux .n2 { fill: var(--forest); fill-opacity: 0.65; }
+.niveaux .n3 { fill: var(--forest); }
+.niveaux text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  fill: var(--muted);
+}
+
 .note-preparer {
   margin: 28px 0 0;
   max-width: 34em;

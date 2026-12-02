@@ -284,6 +284,23 @@
   au don y gênerait.
 </p>
 
+<h3>Les barres de niveaux sous chaque lieu</h3>
+<p class="decision">
+  Sous « secteurs · voies · roche », un trait en trois segments : 5 et moins, 6,
+  7 et plus, chacun avec son pourcentage écrit dessous. Les parts viennent des
+  cotations de <code>data.geojson</code> et sont arrondies pour faire 100. Elles
+  distinguent les lieux (Crozon est plus facile, la Drôme plus dure) sans
+  légende ni échelle : le texte porte la valeur, la teinte n'est qu'un repère.
+  <span class="ecarte">L'histogramme à 11 colonnes</span> montrait mieux la
+  forme, mais il fallait expliquer ce que représentent les barres (parts ou
+  nombres, quelles cotations) ; <span class="ecarte">« surtout du 6 »</span> était
+  vrai pour les quatre lieux. Le graphique est du SVG, et ses largeurs sont des
+  attributs : la CSP des pages interdit les styles en ligne. Un test
+  (<code>statique.test.js</code>) recalcule les pourcentages depuis les données.
+  La liste des roches (« grès, calcaire, poudingue » pour Cassis) suit le même
+  principe : toutes les roches du lieu, pas la seule plus fréquente.
+</p>
+
 <h3>L'accueil plus large que les autres pages</h3>
 <p class="decision">
   L'accueil passe de 640 à 880 px et range les lieux sur deux colonnes

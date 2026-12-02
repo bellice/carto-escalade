@@ -197,6 +197,38 @@ describe('Lieux publiés', () => {
   // dériver — un réexport qui ajoute vingt voies rendrait ces chiffres faux
   // en silence, exactement le genre d'écart que ce fichier existe pour
   // attraper (voir le « 111 falaises » corrigé sur cette même page).
+  // Barre « voies par niveau » de chaque lieu : trois parts (5 et moins, 6, 7 et
+  // plus) calculées depuis les cotations de data.geojson, arrondies pour faire 100
+  // (plus fort reste). Le texte sous les segments et la largeur des segments sont
+  // écrits en dur : ils ne doivent pas diverger des données.
+  test('les barres de niveaux de l\'accueil correspondent aux données', async () => {
+    const html = await lire('index.html');
+    for (const lieu of LIEUX) {
+      const geo = await geojsonDe(lieu);
+      const brut = [0, 0, 0];
+      for (const { properties: p } of geo.features) {
+        if (p.categorie !== 'falaise') continue;
+        for (const [cotation, n] of Object.entries(p.cotations || {})) {
+          const m = /^(\d)[abc]/.exec(cotation);
+          if (m) brut[Number(m[1]) <= 5 ? 0 : Number(m[1]) === 6 ? 1 : 2] += n;
+        }
+      }
+      const total = brut.reduce((a, b) => a + b, 0);
+      if (!total) continue; // lieu sans cotations : pas de barre à comparer
+      const parts = brut.map((n) => Math.floor((n * 100) / total));
+      const reste = 100 - parts.reduce((a, b) => a + b, 0);
+      brut.map((n, i) => [i, (n * 100) / total - parts[i]]).sort((a, b) => b[1] - a[1]).slice(0, reste).forEach(([i]) => parts[i]++);
+
+      const svg = new RegExp(`href="${lieu}/"[\\s\\S]*?<svg class="niveaux"[^>]*>([\\s\\S]*?)</svg>`).exec(html);
+      assert.ok(svg, `${lieu} : pas de barre .niveaux sur l'accueil`);
+      const textes = [...svg[1].matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1]);
+      assert.deepEqual(textes, [`≤5 ${parts[0]} %`, `6 ${parts[1]} %`, `7+ ${parts[2]} %`],
+        `${lieu} : les pourcentages de l'accueil divergent de data.geojson — corriger index.html.`);
+      const largeurs = [...svg[1].matchAll(/<rect[^>]*width="(\d+)%"/g)].map((m) => Number(m[1]));
+      assert.deepEqual(largeurs, parts, `${lieu} : la largeur des segments ne suit pas les pourcentages.`);
+    }
+  });
+
   test('les chiffres de l\'accueil correspondent aux données', async () => {
     const html = await lire('index.html');
     for (const lieu of LIEUX) {
