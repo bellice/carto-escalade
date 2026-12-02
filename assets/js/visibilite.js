@@ -8,6 +8,7 @@ import { estDuStyle, estFalaiseVideDansMode } from './donnees.js';
 
 const legendeEnsoleillement = document.getElementById('legende-ensoleillement');
 const resumeResultats = document.getElementById('legende-resultat');
+const btnVueCarte = document.getElementById('btn-vue-carte');
 
 // cles=null remet tout le monde à l'opacité normale.
 // PIÈGE : passer par marker.setOpacity() et jamais par style.opacity —
@@ -59,9 +60,24 @@ export function appliquerFiltresEtSecteurs() {
 // #legende-resultat) : falaisesVisibles est déjà tenue à jour par
 // appliquerFiltres juste au-dessus, aucun nouveau calcul nécessaire.
 function rafraichirResumeResultats() {
+  rafraichirLibelleBoutonCarte();
   if (!resumeResultats) return;
   const n = etat.falaisesVisibles.size;
   resumeResultats.textContent = `${n} secteur${n === 1 ? '' : 's'} affiché${n === 1 ? '' : 's'}`;
+}
+
+// Dans le panneau "Filtres" mobile, le bouton qui ramène à la carte dit ce
+// qu'on y verra : « Voir 42 secteurs ». La ligne #legende-resultat, en tête du
+// panneau, sort de l'écran dès qu'on défile ; ce bouton reste en bas. Hors du
+// panneau (ou sur ordinateur, où la classe n'est jamais posée) : « Carte ».
+export function rafraichirLibelleBoutonCarte() {
+  if (!btnVueCarte) return;
+  if (!document.body.classList.contains('mode-filtres')) {
+    btnVueCarte.textContent = 'Carte';
+    return;
+  }
+  const n = etat.falaisesVisibles.size;
+  btnVueCarte.textContent = n ? `Voir ${n} secteur${n === 1 ? '' : 's'}` : 'Aucun secteur';
 }
 
 // Change la falaise "active" (popup ouverte) : ses parkings associés

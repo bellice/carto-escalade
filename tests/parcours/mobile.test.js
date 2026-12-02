@@ -583,3 +583,34 @@ describe('Pied de page : lien Ko-fi', () => {
     });
   }
 });
+
+// Panneau Filtres mobile : le bouton qui ramène à la carte dit ce qu'on y verra
+// (« Voir N secteurs »), à jour à chaque filtre, et redevient « Carte » au retour.
+describe('Panneau Filtres : bouton « Voir N secteurs »', () => {
+  test('le libellé suit les filtres et le clic ramène à la carte', { timeout: 90000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur,
+      { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
+    try {
+      await page.goto(serveur.base + '/cassis-ciotat/index.html', { waitUntil: 'networkidle' });
+      await page.waitForTimeout(1500);
+      const bouton = page.locator('#btn-vue-carte');
+      assert.equal((await bouton.textContent()).trim(), 'Carte');
+
+      await page.click('#btn-vue-filtres');
+      const total = Number((/(\d+)/.exec(await page.locator('#legende-resultat').textContent()) || [])[1]);
+      assert.ok(total > 1, 'le résumé du panneau doit donner un nombre de secteurs');
+      assert.equal((await bouton.textContent()).trim(), `Voir ${total} secteurs`);
+
+      await page.getByText('Trad', { exact: true }).click();
+      const filtre = Number((/(\d+)/.exec(await page.locator('#legende-resultat').textContent()) || [])[1]);
+      assert.ok(filtre < total, 'le filtre Trad doit réduire le nombre de secteurs');
+      assert.equal((await bouton.textContent()).trim(), `Voir ${filtre} secteur${filtre === 1 ? '' : 's'}`);
+
+      await bouton.click();
+      assert.equal(await page.evaluate(() => document.body.classList.contains('mode-filtres')), false);
+      assert.equal((await bouton.textContent()).trim(), 'Carte');
+    } finally {
+      await contexte.close();
+    }
+  });
+});

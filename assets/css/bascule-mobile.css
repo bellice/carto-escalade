@@ -85,6 +85,18 @@
     color: var(--paper);
   }
 
+  /* Dans le panneau Filtres, « Voir N secteurs » est l'action à faire : il passe
+     en fond plein, et « Filtres » (où l'on est déjà) en contour. */
+  body.mode-filtres #btn-vue-carte {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: var(--paper);
+  }
+  body.mode-filtres #btn-vue-filtres[aria-pressed="true"] {
+    background: var(--paper);
+    border-color: var(--muted);
+    color: var(--ink);
+  }
   /* Mode Filtres : #panneau-lateral devient le panneau plein écran, laissant
      l'en-tête visible (top:var(--hauteur-entete)) — même idiome que #map/
      #panneau-falaise (top+bottom ancrés). Pas de hauteur variable en dvh

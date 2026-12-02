@@ -194,7 +194,9 @@ function poserEtatFiche(elPopup, estFicheReduite) {
 // carte resterait inert.
 function reinitialiserVueMobile(map) {
   document.body.classList.remove('mode-filtres');
-  document.getElementById('btn-vue-carte')?.setAttribute('aria-pressed', 'true');
+  const btnCarte = document.getElementById('btn-vue-carte');
+  btnCarte?.setAttribute('aria-pressed', 'true');
+  if (btnCarte) btnCarte.textContent = 'Carte';
   document.getElementById('btn-vue-filtres')?.setAttribute('aria-pressed', 'false');
   map.getContainer().removeAttribute('inert');
 }

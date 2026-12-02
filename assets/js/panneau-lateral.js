@@ -2,7 +2,7 @@
 // Carte/Filtres (mobile), autocomplétion.
 
 import { etat } from './etat.js';
-import { appliquerFiltresEtSecteurs } from './visibilite.js';
+import { appliquerFiltresEtSecteurs, rafraichirLibelleBoutonCarte } from './visibilite.js';
 import { estDesktop } from './carte-utils.js';
 import { libelleFalaise } from './donnees.js';
 import { escapeHtml } from './utils.js';
@@ -99,6 +99,7 @@ export function definirVueMobile(vue) {
   if (btnVueCarte) btnVueCarte.setAttribute('aria-pressed', String(!enFiltres));
   if (btnVueFiltres) btnVueFiltres.setAttribute('aria-pressed', String(enFiltres));
   if (etat.map) etat.map.getContainer().toggleAttribute('inert', enFiltres);
+  rafraichirLibelleBoutonCarte();
 }
 
 export function cablerBasculeMobile() {
