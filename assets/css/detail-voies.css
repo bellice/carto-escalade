@@ -64,7 +64,7 @@
 }
 .btn-tri-voies {
   padding: 4px 10px;
-  border: 1px solid var(--stone-dark);
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   background: none;
   color: var(--forest);

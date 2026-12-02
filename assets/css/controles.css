@@ -4,7 +4,7 @@
 
 /* ===== La recette « bouton à filet » =====
    Sept classes la recopiaient à l'identique, sans classe de base : mono,
-   --fs-sm, filet --stone-dark, --radius, fond --paper. Le coût n'était pas
+   --fs-sm, filet --muted, --radius, fond --paper. Le coût n'était pas
    la duplication mais l'invisibilité des écarts — impossible, en lisant le
    CSS, de dire si un « 6px 8px » était une décision ou une faute de frappe.
    Deux fonds de survol différents pour cette même recette avaient d'ailleurs
@@ -29,7 +29,11 @@
 .btn-retour-fiche {
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  border: 1px solid var(--stone-dark);
+  /* --muted et non --stone-dark : la bordure est la seule limite visible du
+     bouton (fond --paper sur --paper), et --stone-dark ne fait que 1,36:1
+     (1,21:1 sur --stone), sous le seuil de 3:1 (WCAG 1.4.11). --muted : 6,19:1
+     sur --paper, 5,47:1 sur --stone, comme .case-ensoleillement et .btn-vue. */
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);

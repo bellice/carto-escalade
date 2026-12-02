@@ -293,7 +293,7 @@
   font-family: var(--font-body);
   font-size: var(--fs-base);
   padding: 8px 28px 8px 10px; /* marge à droite pour le bouton effacer */
-  border: 1px solid var(--stone-dark);
+  border: 1px solid var(--muted); /* 3:1 minimum, voir .btn-preparer (controles.css) */
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);
@@ -336,7 +336,7 @@
   font-family: var(--font-mono);
   font-size: var(--fs-base);
   padding: 8px 10px;
-  border: 1px solid var(--stone-dark);
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   background: var(--paper);
   color: var(--ink);

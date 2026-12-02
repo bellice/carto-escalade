@@ -60,7 +60,7 @@
   font-size: var(--fs-sm);
   color: var(--ink);
   background: var(--paper);
-  border: 1px solid var(--stone-dark);
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   padding: 2px 4px;
 }

@@ -161,7 +161,7 @@ bouton-gps, poignee-fiche { display: contents; }
   gap: 8px;
   width: 100%;
   font-family: var(--font-mono);
-  border: 1px solid var(--stone-dark);
+  border: 1px solid var(--muted);
   background: var(--stone);
   color: var(--ink);
   padding: 6px 8px;
