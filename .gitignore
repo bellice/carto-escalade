@@ -2,6 +2,6 @@
 node_modules/
 _site/
 charte-graphique.html
-docs/audit-*.md
+docs/
 redaction.html
 /README.md

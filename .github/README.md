@@ -1,8 +1,7 @@
 # Tokelau
 
-Topo d'escalade : une carte par lieu, avec les falaises, les parkings et les
-temps d'approche, pour préparer une sortie et la consulter au pied de la
-falaise, même sans réseau.
+Une carte par lieu d'escalade : falaises, parkings et temps d'approche. À
+préparer chez soi, à consulter au pied de la falaise, même sans réseau.
 
 **<https://tokelau.fr>**
 

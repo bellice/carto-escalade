@@ -25,6 +25,9 @@ import { construireDetailVoies } from '../assets/js/detail-voies.js';
 
 const RACINE = fileURLToPath(new URL('..', import.meta.url));
 const lire = (rel) => readFile(join(RACINE, rel), 'utf8');
+// docs/ n'est pas dans le dépôt public (il reste en local) : un test qui le lit
+// se contente de passer quand le dossier est absent, comme sur GitHub.
+const lireSiPresent = (rel) => lire(rel).catch((e) => (e.code === 'ENOENT' ? null : Promise.reject(e)));
 
 // Les lieux ne sont PAS énumérés à la main : on retient tout dossier portant un
 // data.geojson. Sans ça, ajouter un lieu laisserait tout ce fichier braqué sur
@@ -1339,7 +1342,8 @@ describe('Pages HTML', () => {
 
   // Garde-fou contre une réintroduction accidentelle de la mention d'attente.
   test('la documentation ne dit plus que le repli sans JavaScript reste à écrire', async () => {
-    assert.doesNotMatch(await lire('docs/regles.md'), /repli reste à écrire/);
+    const doc = await lireSiPresent('docs/regles.md');
+    if (doc !== null) assert.doesNotMatch(doc, /repli reste à écrire/);
   });
 
   // noscript.css ne sert que quand JavaScript est désactivé, cas où le service
@@ -1568,7 +1572,8 @@ describe('Jetons de design et seuil mobile', () => {
       'Seuil divergent : 640 px pour max-width, 641 px pour min-width (voir docs/architecture.md)');
     assert.ok(trouvees.some((t) => t.sens === 'max' && t.fichier.endsWith('.css')) && trouvees.some((t) => t.sens === 'min' && t.fichier.endsWith('.css'))
       && trouvees.some((t) => t.fichier.endsWith('.js')), 'Le test ne trouve plus le seuil dans le CSS et le JS : son motif est à revoir');
-    const doc = await lire('docs/architecture.md');
+    const doc = await lireSiPresent('docs/architecture.md');
+    if (doc === null) return;
     const absents = [...new Set(trouvees.map((t) => t.fichier))].filter((f) => !doc.includes(f));
     assert.deepEqual(absents, [], `docs/architecture.md ne cite pas : ${absents.join(', ')}`);
   });
