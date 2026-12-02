@@ -200,12 +200,14 @@ describe('Lieux publiés', () => {
   // dériver — un réexport qui ajoute vingt voies rendrait ces chiffres faux
   // en silence, exactement le genre d'écart que ce fichier existe pour
   // attraper (voir le « 111 falaises » corrigé sur cette même page).
-  // Liste « Couverture » du README public (.github/README.md) : chaque lieu publié y a
-  // son lien vers la carte, de sorte qu'un lieu ajouté ne soit pas oublié.
-  test('le README liste chaque lieu avec un lien vers sa carte', async () => {
+  // Tableau « Couverture » du README public (.github/README.md) : chaque lieu publié y a
+  // sa ligne, sous le nom que lui donne le site (titreLong de outils/lieux.json), pour
+  // qu'un lieu ajouté ne soit pas oublié. Le statut est écrit à la main.
+  test('le README liste chaque lieu publié dans son tableau de couverture', async () => {
     const readme = await lire('.github/README.md');
-    const absents = LIEUX.filter((lieu) => !readme.includes(`](https://tokelau.fr/lieux/${lieu}/)`));
-    assert.deepEqual(absents, [], `.github/README.md ne liste pas : ${absents.join(', ')}`);
+    const titres = new Map(JSON.parse(await lire('outils/lieux.json')).map((l) => [l.slug, l.titreLong]));
+    const absents = LIEUX.filter((lieu) => !readme.includes(`| ${titres.get(lieu)} |`));
+    assert.deepEqual(absents, [], `.github/README.md ne liste pas : ${absents.map((l) => titres.get(l) ?? l).join(', ')}`);
   });
 
   // Barre « voies par niveau » de chaque lieu : trois parts (5 et moins, 6, 7 et

@@ -1,22 +1,35 @@
 # Tokelau
 
-Une carte d'escalade pour préparer une sortie chez soi et la consulter au pied de la falaise, même sans réseau. **<https://tokelau.fr>**
+Tokelau t'aide à préparer une sortie d'escalade et à retrouver les infos
+au pied de la falaise, même quand le réseau ne passe pas : parkings,
+temps d'approche, secteurs, voies, cotations. L'objectif est de couvrir
+d'autres lieux, au fur et à mesure.
+
+→ [tokelau.fr](https://tokelau.fr)
 
 ## Couverture
 
-- [Vallée de la Drôme et Diois](https://tokelau.fr/lieux/vallee-drome-diois/)
-- [Presqu’île de Crozon](https://tokelau.fr/lieux/presquile-crozon/)
-- [Dentelles de Montmirail](https://tokelau.fr/lieux/dentelles-montmirail/)
-- [Cassis et La Ciotat](https://tokelau.fr/lieux/cassis-ciotat/)
+| Lieu | Statut |
+|---|---|
+| Vallée de la Drôme et Diois | terminé |
+| Presqu’île de Crozon | terminé |
+| Dentelles de Montmirail | terminé |
+| Cassis et La Ciotat | terminé |
+| Orpierre | prochainement |
 
 ## Pourquoi Tokelau ?
 
-Un topo papier décrit les voies. Tokelau répond à ce qui vient avant : où se garer,
-combien de temps de marche, quel secteur reçoit le soleil le matin.
+Parce qu'il est parfois difficile de trouver le parking associé à un
+secteur, ou le secteur lui-même. Tokelau aide pour la logistique : où se
+garer, combien de temps marcher, quel secteur correspond à quelle falaise.
+
+Tokelau complète les topos papier, il ne les remplace pas. Si tu veux
+grimper, achète le topo : c'est lui qui finance l'entretien des falaises
+et le travail des ouvreurs.
 
 ## Le projet
 
-Projet personnel, gratuit et sans publicité.
+Tokelau est un projet personnel, gratuit et sans publicité.
 
 ## Licence
 
