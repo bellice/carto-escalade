@@ -810,6 +810,17 @@ describe('Accessibilité : jetons de couleur', () => {
       `bordure --${bordure[1]} sur --paper : ${ratio.toFixed(2)}:1, seuil 3:1 (WCAG 1.4.11)`);
   });
 
+  // Le site s'utilise dehors, en plein soleil : le texte secondaire (libellés,
+  // notes) vise AAA, pas seulement AA. --muted sert aussi de filet aux
+  // contrôles, voir assets/css/controles.css.
+  test('le texte secondaire atteint AAA sur --paper et --stone', async () => {
+    const t = await jetons();
+    for (const fond of ['paper', 'stone']) {
+      const ratio = contraste(t.muted, t[fond]);
+      assert.ok(ratio >= 7, `--muted sur --${fond} : ${ratio.toFixed(2)}:1, seuil AAA 7:1`);
+    }
+  });
+
   test('les couleurs de texte atteignent AA sur leurs fonds', async () => {
     const t = await jetons();
     const paires = [

@@ -481,7 +481,7 @@
   /* Dessiné par la feuille de style plutôt que par le navigateur : WebKit ne
      tient pas compte d'accent-color pour un curseur et peint un pouce blanc sur
      fond blanc (1,04:1 contre --paper), Chromium une piste restante à 2:1.
-     Pouce --forest (9,33:1), piste bordée de --muted (6,19:1), partie réglée
+     Pouce --forest (9,33:1), piste bordée de --muted (8,03:1), partie réglée
      en --forest. --part (0 à 1) est posée par filtres.js, car seul Firefox
      offre un pseudo-élément pour la partie remplie. */
   --pouce: 28px;
@@ -575,7 +575,7 @@
   align-items: center;
   justify-content: center;
   padding: 3px 10px;
-  /* --muted : 6,19:1 sur --paper. Avec --stone-dark la bordure tombait à 1,36:1
+  /* --muted : 8,03:1 sur --paper. Avec --stone-dark la bordure tombait à 1,36:1
      et la case non cochée se fondait dans le panneau. Même bordure que
      .legende-toggle. */
   border: 1px solid var(--muted);

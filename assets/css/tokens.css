@@ -46,11 +46,13 @@
      des liens. 5.26:1 sur --paper : l'état est aussi porté par le libellé
      « Prête », la teinte l'appuie. */
   --pret: #38754d;
-  /* Texte secondaire (libellés, notes) : 6.19:1 sur --paper, 5.47:1 sur
-     --stone. Une variante plus pâle (#8a9088) pour les micro-titres de la fiche
-     a été retirée : 3.13:1 sur --paper et 2.77:1 sur --stone, sous le seuil AA
-     de 4.5:1 pour du texte de cette taille (WCAG 1.4.3). */
-  --muted: #5a6058;
+  /* Texte secondaire (libellés, notes) et filet des contrôles : 8.03:1 sur
+     --paper, 7.10:1 sur --stone, donc AAA (7:1) sur les deux fonds : le site
+     s'utilise en plein soleil. Un cran plus pâle (#5a6058, 6.19:1 et 5.47:1)
+     restait sous ce seuil. Une variante bien plus pâle (#8a9088) pour les
+     micro-titres de la fiche a été retirée : 3.13:1 sur --paper et 2.77:1 sur
+     --stone, sous le seuil AA de 4.5:1 (WCAG 1.4.3). */
+  --muted: #4a4f48;
   /* Bordure des marqueurs DOM (parking, gîte), voir .marqueur-visuel. Usage
      technique : MapLibre ne lit pas ce jeton pour les cercles de secteurs, dont
      le contour est --ink (couche-falaises.js). */

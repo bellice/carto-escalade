@@ -31,8 +31,8 @@
   font-size: var(--fs-sm);
   /* --muted et non --stone-dark : la bordure est la seule limite visible du
      bouton (fond --paper sur --paper), et --stone-dark ne fait que 1,36:1
-     (1,21:1 sur --stone), sous le seuil de 3:1 (WCAG 1.4.11). --muted : 6,19:1
-     sur --paper, 5,47:1 sur --stone, comme .case-ensoleillement et .btn-vue. */
+     (1,21:1 sur --stone), sous le seuil de 3:1 (WCAG 1.4.11). --muted : 8,03:1
+     sur --paper, 7,10:1 sur --stone, comme .case-ensoleillement et .btn-vue. */
   border: 1px solid var(--muted);
   border-radius: var(--radius);
   background: var(--paper);
@@ -164,7 +164,7 @@
 /* Hors ligne, préparer ne peut rien produire : chaque tuile échouerait. Le
    bouton se désactive (voir poser, hors-ligne.js) plutôt que d'accepter un
    clic sans effet — la raison est dite dans title/aria-label, l'état grisé
-   seul ne l'expliquerait pas. --muted plutôt qu'une opacité : 6,19:1 sur
+   seul ne l'expliquerait pas. --muted plutôt qu'une opacité : 8,03:1 sur
    --paper, donc lisible, là où opacity:0.5 aurait dilué aussi la bordure. */
 .btn-preparer:disabled {
   border-color: var(--stone-dark);

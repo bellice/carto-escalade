@@ -85,7 +85,7 @@ async function contrasteBordure(page, selecteur) {
 }
 
 // Seuil de la cible terrain (audit) : 4,5:1 pour une interface, au-dessus du
-// 3:1 de WCAG 1.4.11. --muted (6,19:1 sur --paper, 5,47:1 sur --stone) le tient.
+// 3:1 de WCAG 1.4.11. --muted (8,03:1 sur --paper, 7,10:1 sur --stone) le tient.
 const SEUIL_BORDURE = 4.5;
 
 describe('Bordure des contrôles : visible sur le fond', () => {
@@ -345,6 +345,100 @@ describe('Détail des voies : repère couenne sur les deux fonds', () => {
           assert.ok(limite >= 3,
             `${nom}, ${ligne} : repère couenne ${limite.toFixed(2)}:1 contre le fond (${fond}), seuil 3:1`);
         }
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+});
+
+// Texte secondaire : tout texte peint en --muted atteint AAA (7:1) contre son
+// fond réel, sur les pages et dans les fiches. Les libellés posés sur la carte
+// (voile translucide sur un fond de carte variable) sont couverts par le test
+// statique des fonds de carte, et les contrôles désactivés sont exemptés par WCAG.
+const TEXTE_MUTED_SOUS_AAA = () => {
+  const rgba = (c) => { const v = c.match(/[\d.]+/g).map(Number); return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+  const lum = ([r, g, b]) => {
+    const [x, y, z] = [r, g, b].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+  };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // Fond réel : les couches des ancêtres jusqu'à la première opaque, composées
+  // (la zébrure des lignes de voies est un noir à 3 %, pas un noir).
+  const fondDe = (el) => {
+    const couches = [];
+    for (let n = el; n; n = n.parentElement) {
+      const c = rgba(getComputedStyle(n).backgroundColor);
+      if (c[3] > 0) couches.push(c);
+      if (c[3] >= 1) break;
+    }
+    let base = [255, 255, 255];
+    for (const [r, g, b, a] of couches.reverse()) base = [r * a + base[0] * (1 - a), g * a + base[1] * (1 - a), b * a + base[2] * (1 - a)];
+    return base;
+  };
+  const muted = getComputedStyle(document.documentElement).getPropertyValue('--muted').trim();
+  const sonde = document.createElement('i');
+  sonde.style.color = muted;
+  document.body.appendChild(sonde);
+  const cible = getComputedStyle(sonde).color;
+  sonde.remove();
+  const trop_pales = [];
+  let vus = 0;
+  for (const el of document.querySelectorAll('body *')) {
+    if (!el.checkVisibility?.() || el.closest('[inert], [hidden], #map .maplibregl-marker, svg')) continue;
+    if (el.closest(':disabled')) continue;
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const cs = getComputedStyle(el);
+    if (cs.color !== cible) continue;
+    vus += 1;
+    const r = ratio(rgba(cs.color), fondDe(el));
+    if (r < 7) trop_pales.push(`${r.toFixed(2)}:1 ${el.tagName.toLowerCase()}.${[...el.classList].join('.')} « ${el.textContent.trim().slice(0, 24)} »`);
+  }
+  return { vus, trop_pales };
+};
+
+describe('Texte secondaire : AAA sur son fond', () => {
+  for (const nom of Object.keys(MOTEURS)) {
+    test(`${nom} : le texte en --muted tient 7:1 sur la carte, les filtres, la fiche et le détail des voies`, { timeout: 150000 }, async (t) => {
+      if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
+      const { contexte, page } = await ouvrir(nom);
+      try {
+        const resultats = {};
+        let total = 0;
+        const mesurer = async (etat) => {
+          const m = await page.evaluate(TEXTE_MUTED_SOUS_AAA);
+          total += m.vus;
+          if (m.trop_pales.length) resultats[etat] = m.trop_pales;
+        };
+        await mesurer('carte');
+        await page.click('#btn-vue-filtres');
+        await page.waitForTimeout(400);
+        await mesurer('filtres');
+        await page.click('#btn-vue-carte');
+        await page.waitForTimeout(300);
+        await ouvrirFalaise(page, REPERES.laTour);
+        await mesurer('fiche de secteur');
+        await page.click('.popup .btn-voir-detail-voies');
+        await page.waitForSelector('.btn-tri-voies', { timeout: 10000 });
+        await page.waitForTimeout(400);
+        await mesurer('détail des voies');
+        assert.ok(total > 10, `${nom} : seulement ${total} textes en --muted trouvés, la sonde ne mesure plus rien`);
+        assert.deepEqual(resultats, {}, `${nom} : texte secondaire sous 7:1`);
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+
+  for (const chemin of ['/index.html', '/sources.html', '/mentions-legales.html']) {
+    test(`chromium : ${chemin}`, { timeout: 60000 }, async (t) => {
+      if (!navigateurs.chromium) return t.skip('chromium indisponible sur cette machine');
+      const { contexte, page } = await nouveauContexte(navigateurs.chromium,
+        { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+      try {
+        await page.goto(serveur.base + chemin, { waitUntil: 'networkidle' });
+        const m = await page.evaluate(TEXTE_MUTED_SOUS_AAA);
+        assert.deepEqual(m.trop_pales, [], `${chemin} : texte secondaire sous 7:1`);
       } finally {
         await contexte.close();
       }
