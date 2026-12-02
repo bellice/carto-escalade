@@ -490,7 +490,7 @@ describe('Fiche mobile : 2e tap sur le même secteur', () => {
 // vers lui. Elle sautait d'abord dans la mauvaise direction (le padding de la
 // fiche précédente était remis à zéro d'un coup), puis revenait.
 describe('Fiche mobile : tap sur un secteur voisin', () => {
-  test('le voisin glisse vers sa place sans aller-retour', { timeout: 90000 }, async () => {
+  test("le voisin ne fait pas d'aller-retour, et ne bouge pas s'il est déjà visible", { timeout: 90000 }, async () => {
     const { contexte, page } = await nouveauContexte(navigateur,
       { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     try {
@@ -524,7 +524,12 @@ describe('Fiche mobile : tap sur un secteur voisin', () => {
         }
         await new Promise((res) => setTimeout(res, 1200));
         suivre = false;
-        return { depart: depart.y, arrivee: ys[ys.length - 1], min: Math.min(...ys), max: Math.max(...ys) };
+        // Partie de l'écran que la fiche laisse libre (la feuille occupe le bas).
+        const libre = hauteur - carte.getPadding().bottom - 24;
+        return {
+          depart: depart.y, arrivee: ys[ys.length - 1], min: Math.min(...ys), max: Math.max(...ys),
+          dejaVisible: depart.y >= 24 && depart.y <= libre,
+        };
       }, REPERES.laTour.coord);
 
       assert.ok(r, 'aucun secteur voisin visible à zoom 16 autour de La Tour');
@@ -533,6 +538,11 @@ describe('Fiche mobile : tap sur un secteur voisin', () => {
       const haut = Math.max(r.depart, r.arrivee) + 3;
       assert.ok(r.min >= bas && r.max <= haut,
         `le voisin va de ${r.depart.toFixed(0)} à ${r.arrivee.toFixed(0)} px mais passe par ${r.min.toFixed(0)}-${r.max.toFixed(0)} px`);
+      // Un voisin déjà visible au-dessus de la feuille n'a aucune raison de bouger.
+      if (r.dejaVisible) {
+        assert.ok(Math.abs(r.arrivee - r.depart) <= 3,
+          `le voisin était déjà visible (${r.depart.toFixed(0)} px) mais la carte l'a déplacé à ${r.arrivee.toFixed(0)} px`);
+      }
     } finally {
       await contexte.close();
     }

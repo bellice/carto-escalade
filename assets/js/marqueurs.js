@@ -393,8 +393,8 @@ export function ouvrirPopupFalaise(map, entree, ctx, cameraDejaEncadree = false)
       // Pas de reinitialiserPadding ici : easeTo REMPLACE le padding (il ne
       // l'additionne pas, contrairement à fitBounds), et la remise à zéro
       // faisait sauter la carte d'une centaine de pixels quand on passait d'une
-      // fiche à la fiche d'un secteur voisin. La visibilité se juge dans le
-      // repère sans padding, par paddingCourant.
+      // fiche à la fiche d'un secteur voisin. La visibilité se juge là où le
+      // point arrivera avec le nouveau padding (paddingCourant).
       const padding = margeAvantPopup();
       const visible = estPointVisible(map, entree.lon, entree.lat, padding, 24, map.getPadding());
       map.easeTo({
