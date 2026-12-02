@@ -168,13 +168,23 @@ a:visited { color: var(--forest); }
   /* Marge négative compensée par le padding : le texte garde le même bord
      gauche que le reste de la page, le fond de survol (voir plus bas)
      déborde discrètement au-delà pour ressembler à une ligne, pas à un lien. */
-  margin: 0 -12px 20px;
-  padding: 8px 12px;
+  margin: 0 -12px;
+  padding: 16px 12px;
   border-radius: var(--radius);
+  position: relative;
 }
-.liste-sources li:last-child {
-  margin-bottom: 0;
+/* Un filet entre les topos, comme entre les lieux de l'accueil, aligné sur le
+   bord du texte (et non sur le fond de survol qui déborde). */
+.liste-sources li::before,
+.liste-sources li:last-child::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  border-top: 1px solid var(--stone-dark);
 }
+.liste-sources li::before { top: 0; }
+.liste-sources li:last-child::after { bottom: 0; }
 .liste-sources .source-info {
   flex: 1 1 auto;
   min-width: 0;
