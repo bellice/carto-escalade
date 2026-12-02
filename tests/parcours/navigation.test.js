@@ -451,3 +451,54 @@ describe('Navigation directe', () => {
     }
   });
 });
+
+// Ménage des jetons : la rose des vents suit l'échelle typographique, et le
+// survol du bouton primaire reste dans la teinte du bouton (--forest-dark) au
+// lieu d'emprunter celle des parkings (--teal-dark).
+describe('Fiche falaise : rose des vents et bouton primaire', () => {
+  test('libellés de la rose sur les paliers --fs-*, survol en --forest-dark', { timeout: 90000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur);
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+      await ouvrirFalaise(page, REPERES.laTour);
+      await page.waitForSelector('.popup .rose-vents', { timeout: 10000 });
+
+      // Valeurs de référence lues à travers le navigateur : une variable CSS
+      // se résout en pixels ou en couleur seulement une fois posée sur un élément.
+      const mesure = await page.evaluate(() => {
+        const resoudre = (propriete, valeur) => {
+          const el = document.createElement('span');
+          el.style[propriete] = valeur;
+          document.body.appendChild(el);
+          const calcule = getComputedStyle(el)[propriete];
+          el.remove();
+          return calcule;
+        };
+        const labels = Array.from(document.querySelectorAll('.popup .rose-vents-label'));
+        return {
+          nbLabels: labels.length,
+          tailles: labels.map((l) => ({ actif: l.classList.contains('rose-vents-label-actif'), taille: getComputedStyle(l).fontSize })),
+          fs2xs: resoudre('fontSize', 'var(--fs-2xs)'),
+          fsXs: resoudre('fontSize', 'var(--fs-xs)'),
+          forestDark: resoudre('backgroundColor', 'var(--forest-dark)'),
+          tealDark: resoudre('backgroundColor', 'var(--teal-dark)'),
+        };
+      });
+      assert.ok(mesure.nbLabels > 0, 'aucun libellé de rose des vents dans la fiche');
+      for (const { actif, taille } of mesure.tailles) {
+        assert.equal(taille, actif ? mesure.fsXs : mesure.fs2xs,
+          `libellé ${actif ? 'actif' : 'inactif'} de la rose : ${taille}, attendu ${actif ? mesure.fsXs : mesure.fs2xs}`);
+      }
+
+      await page.hover('.popup a.btn-primary');
+      await page.waitForTimeout(300);
+      const survol = await page.evaluate(() => getComputedStyle(document.querySelector('.popup a.btn-primary')).backgroundColor);
+      assert.equal(survol, mesure.forestDark, `survol du bouton primaire : ${survol}, attendu --forest-dark ${mesure.forestDark}`);
+      assert.notEqual(survol, mesure.tealDark, 'le survol emprunte la couleur des parkings');
+    } finally {
+      await contexte.close();
+    }
+  });
+});

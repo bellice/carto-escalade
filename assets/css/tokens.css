@@ -41,22 +41,19 @@
      nature) ; sa redondance est textuelle, dans l'aria-label de
      l'histogramme (voir construireHistogramme, histogramme.js). */
   --couenne: #b8872b;
-  /* Vert « c'est fait » : seul usage restant, le bouton Préparer une fois la
-     sortie enregistrée hors ligne (.btn-preparer.pret). Servait auparavant au
-     mode carte « voies par cotation », devenu un filtre qui ne teinte plus
-     rien (voir appliquerFiltreCotation, filtres.js). Reste séparé de --forest,
-     qui est la couleur des liens : 5.26:1 sur --paper ici, largement au-delà
-     du seuil de 3:1 exigé pour un élément porteur d'information. */
-  --cotation: #38754d;
-  /* Texte secondaire (libellés, notes) : seule couleur de texte du site à
-     rester en littéral hexadécimal ailleurs plutôt que passer par une
-     variable comme --ink/--forest/--clay. Avait une variante --muted-light
-     (#8a9088, encore plus discrète) pour les micro-titres de la fiche
-     (Cotation, Accès, libellés de colonnes, cotations de l'histogramme) —
-     retirée : 3.13:1 de contraste sur --paper et 2.77:1 sur --stone,
-     sous le seuil AA de 4.5:1 pour du texte de cette taille (WCAG 1.4.3).
-     --muted (6.19:1 / 5.47:1) les remplace partout, contraste large marge. */
+  /* Vert « c'est fait » du bouton Préparer une fois la sortie enregistrée hors
+     ligne (.btn-preparer.pret), texte et filet. Distinct de --forest, couleur
+     des liens. 5.26:1 sur --paper : l'état est aussi porté par le libellé
+     « Prête », la teinte l'appuie. */
+  --pret: #38754d;
+  /* Texte secondaire (libellés, notes) : 6.19:1 sur --paper, 5.47:1 sur
+     --stone. Une variante plus pâle (#8a9088) pour les micro-titres de la fiche
+     a été retirée : 3.13:1 sur --paper et 2.77:1 sur --stone, sous le seuil AA
+     de 4.5:1 pour du texte de cette taille (WCAG 1.4.3). */
   --muted: #5a6058;
+  /* Bordure des marqueurs DOM (parking, gîte), voir .marqueur-visuel. Usage
+     technique : MapLibre ne lit pas ce jeton pour les cercles de secteurs, dont
+     le contour est --ink (couche-falaises.js). */
   --blanc: white;
   --rose-pointe: #d8d4ca;
 

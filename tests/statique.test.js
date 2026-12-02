@@ -776,20 +776,24 @@ describe('Accessibilité : jetons de couleur', () => {
   });
 
   // Les modes du sélecteur ne s'affichent jamais ensemble, mais on doit voir
-  // que la carte a changé en basculant de l'un à l'autre. --cotation valait
-  // d'abord --forest : 1.04:1 face à --gv, soit une luminance identique au
-  // brun des grandes voies — le changement de mode passait inaperçu.
+  // que la carte a changé en basculant de l'un à l'autre. Les trois couleurs de
+  // cercle sont celles de remplissagePourMode (symboles.js) : --clay (tous),
+  // --couenne, --gv.
   test('les couleurs de mode se distinguent les unes des autres', async () => {
     const t = await jetons();
-    const paires = [['cotation', 'gv'], ['cotation', 'couenne'], ['gv', 'couenne']];
+    const paires = [['clay', 'gv'], ['clay', 'couenne'], ['gv', 'couenne']];
     for (const [a, b] of paires) {
       const r = contraste(t[a], t[b]);
       assert.ok(r >= 1.6,
         `--${a} vs --${b} : ${r.toFixed(2)}:1 — trop proche pour qu'un changement de mode se voie`);
     }
-    const surFond = contraste(t.cotation, t.paper);
-    assert.ok(surFond >= 3,
-      `--cotation sur --paper : ${surFond.toFixed(2)}:1, seuil 3:1 (WCAG 1.4.11)`);
+  });
+
+  // --pret colore le texte et le filet du bouton « Prête » : seuil du texte.
+  test('le vert « Prête » atteint AA sur --paper', async () => {
+    const t = await jetons();
+    const ratio = contraste(t.pret, t.paper);
+    assert.ok(ratio >= 4.5, `--pret sur --paper : ${ratio.toFixed(2)}:1, seuil AA 4.5:1`);
   });
 
   // Une case de filtre non cochée n'a que sa bordure pour se détacher du
@@ -821,7 +825,53 @@ describe('Accessibilité : jetons de couleur', () => {
   });
 });
 
+describe('Jetons : cohérence des usages', () => {
+  // Renommer ou retirer un jeton sans en corriger tous les usages ne casse
+  // rien à la compilation : le navigateur ignore var(--inconnu) en silence et
+  // la propriété retombe à sa valeur par défaut.
+  test('toute variable CSS utilisée est déclarée', async () => {
+    const fichiersCss = ['assets/style.css',
+      ...(await readdir(join(RACINE, 'assets/css'))).filter((f) => f.endsWith('.css')).map((f) => `assets/css/${f}`)];
+    const fichiersJs = (await readdir(join(RACINE, 'assets/js'))).filter((f) => f.endsWith('.js')).map((f) => `assets/js/${f}`);
+    const declarees = new Set();
+    const usages = [];
+    for (const f of fichiersCss) {
+      const css = (await lire(f)).replace(/\/\*[\s\S]*?\*\//g, '');
+      for (const [, nom] of css.matchAll(/(--[\w-]+)\s*:/g)) declarees.add(nom);
+      for (const [, nom] of css.matchAll(/var\(\s*(--[\w-]+)/g)) usages.push([f, nom]);
+    }
+    for (const f of fichiersJs) {
+      const js = await lire(f);
+      for (const [, nom] of js.matchAll(/setProperty\(\s*'(--[\w-]+)'/g)) declarees.add(nom);
+      for (const [, nom] of js.matchAll(/var\(\s*(--[\w-]+)/g)) usages.push([f, nom]);
+    }
+    const inconnus = usages.filter(([, nom]) => !declarees.has(nom)).map(([f, nom]) => `${f} : ${nom}`);
+    assert.deepEqual([...new Set(inconnus)], [], 'variable CSS utilisée sans être déclarée');
+  });
+
+  // --teal et --teal-dark sont la couleur des parkings. Le bouton primaire des
+  // fiches survolait en --teal-dark : une teinte de donnée servait d'accent.
+  test('la couleur des parkings ne sert pas d\'accent au survol des boutons', async () => {
+    const css = await lire('assets/css/adaptations.css');
+    const regle = /\.popup a\.btn-primary:hover\s*\{([^}]*)\}/.exec(css);
+    assert.ok(regle, 'règle .popup a.btn-primary:hover introuvable');
+    assert.ok(!/--teal/.test(regle[1]), 'le survol du bouton primaire emprunte la couleur des parkings');
+  });
+});
+
 describe('Lisibilité : échelle typographique', () => {
+  // Les libellés de la rose des vents (SVG de la fiche) suivent l'échelle
+  // plutôt que des px écrits en dur. Leur rendu est à 87,5 % de la valeur, le
+  // viewBox (64) étant affiché à 56 px : voir fiche.css.
+  test('les libellés de la rose des vents utilisent les paliers --fs-*', async () => {
+    const css = await lire('assets/css/fiche.css');
+    for (const classe of ['rose-vents-label', 'rose-vents-label-actif']) {
+      const regle = new RegExp(String.raw`\.${classe}\s*\{([^}]*)\}`).exec(css);
+      assert.ok(regle, `règle .${classe} introuvable`);
+      assert.ok(/font-size:\s*var\(--fs-[\w]+\)/.test(regle[1]), `.${classe} : font-size hors de l'échelle`);
+    }
+  });
+
   // Le site s'utilise dehors, écran à bout de bras, en plein soleil. Ces
   // planchers ne sont pas des seuils WCAG (la norme n'impose aucune taille)
   // mais des minima retenus pour ce contexte : les repasser sous ces valeurs

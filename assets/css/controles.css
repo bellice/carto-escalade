@@ -154,8 +154,8 @@
    seul signal dont on a besoin est « c'est fait », le détail est dans
    l'aria-label. */
 .btn-preparer.pret {
-  border-color: var(--cotation);
-  color: var(--cotation);
+  border-color: var(--pret);
+  color: var(--pret);
 }
 /* Hors ligne, préparer ne peut rien produire : chaque tuile échouerait. Le
    bouton se désactive (voir poser, hors-ligne.js) plutôt que d'accepter un

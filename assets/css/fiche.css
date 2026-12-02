@@ -91,14 +91,17 @@
 .rose-vents-centre {
   fill: var(--ink);
 }
+/* Le SVG a un viewBox de 64 affiché à 56 px : les tailles de police sont en
+   unités du viewBox et se rendent à 87,5 % (--fs-2xs donne 9,8 px à l'écran,
+   --fs-xs 10,5 px). */
 .rose-vents-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-2xs);
   fill: var(--muted);
 }
 .rose-vents-label-actif {
   font-weight: 700;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   fill: var(--ink);
 }
 

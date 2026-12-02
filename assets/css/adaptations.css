@@ -167,8 +167,10 @@
   .popup .lien-secteur:hover { color: var(--clay); }
   .popup .parking-ligne:hover { background: var(--teinte-survol); }
   .popup .parking-ligne:hover .parking-libelle { color: var(--clay); }
+  /* --forest-dark, variante de la teinte du bouton : --teal-dark est la couleur
+     des parkings, elle ne doit pas servir d'accent d'interface. */
   .popup a.btn-primary:hover {
-    background: var(--teal-dark);
+    background: var(--forest-dark);
   }
   .popup .actions-secondaires a:hover {
     color: var(--clay);
