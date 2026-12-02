@@ -81,9 +81,17 @@ export function margeAvantPopup(pourFalaiseDesktop = false) {
 // la falaise cliquée est déjà visible dans l'espace restant (évite un
 // easeTo de recentrage superflu quand allerVers a déjà cadré la cible avant
 // d'ouvrir la fiche).
-export function estPointVisible(map, lon, lat, padding, marge = 24) {
+// paddingCourant (facultatif) : le padding réellement posé sur la caméra. Le
+// point est alors ramené au repère SANS padding, comme si la caméra venait d'y
+// être remise : on peut juger la visibilité sans la remettre à zéro pour de
+// vrai, ce qui faisait sauter la carte (voir ouvrirPopupFalaise).
+export function estPointVisible(map, lon, lat, padding, marge = 24, paddingCourant = null) {
   const rect = map.getContainer().getBoundingClientRect();
   const point = map.project([lon, lat]);
+  if (paddingCourant) {
+    point.x -= (paddingCourant.left - paddingCourant.right) / 2;
+    point.y -= (paddingCourant.top - paddingCourant.bottom) / 2;
+  }
   return point.x >= padding.left + marge && point.x <= rect.width - padding.right - marge &&
     point.y >= padding.top + marge && point.y <= rect.height - padding.bottom - marge;
 }

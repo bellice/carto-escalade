@@ -382,7 +382,7 @@ export function ouvrirPopupFalaise(map, entree, ctx, cameraDejaEncadree = false)
     // moment précis où on lisait sa fiche, alors que la moitié haute de la
     // carte était vide.
     // La visibilité se teste contre le padding CIBLE et non contre
-    // map.getPadding() (que reinitialiserPadding vient de remettre à zéro) :
+    // map.getPadding() brut :
     // la feuille occupe ~47% de la hauteur, un point « visible » dans le
     // conteneur entier est très souvent dessous. Le desktop peut se le
     // permettre, sa boîte libre reste large ; ici non.
@@ -390,9 +390,13 @@ export function ouvrirPopupFalaise(map, entree, ctx, cameraDejaEncadree = false)
     // cette falaise, on ne coupe pas son vol pour refaire le même travail.
     if (!cameraDejaEncadree) {
       map.stop();
-      reinitialiserPadding(map);
+      // Pas de reinitialiserPadding ici : easeTo REMPLACE le padding (il ne
+      // l'additionne pas, contrairement à fitBounds), et la remise à zéro
+      // faisait sauter la carte d'une centaine de pixels quand on passait d'une
+      // fiche à la fiche d'un secteur voisin. La visibilité se juge dans le
+      // repère sans padding, par paddingCourant.
       const padding = margeAvantPopup();
-      const visible = estPointVisible(map, entree.lon, entree.lat, padding);
+      const visible = estPointVisible(map, entree.lon, entree.lat, padding, 24, map.getPadding());
       map.easeTo({
         padding,
         ...(visible ? {} : { center: [entree.lon, entree.lat] }),

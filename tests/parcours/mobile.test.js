@@ -485,3 +485,56 @@ describe('Fiche mobile : 2e tap sur le même secteur', () => {
     }
   });
 });
+
+// Tap sur le secteur voisin pendant qu'une fiche est ouverte : la carte glisse
+// vers lui. Elle sautait d'abord dans la mauvaise direction (le padding de la
+// fiche précédente était remis à zéro d'un coup), puis revenait.
+describe('Fiche mobile : tap sur un secteur voisin', () => {
+  test('le voisin glisse vers sa place sans aller-retour', { timeout: 90000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur,
+      { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+      await ouvrirFalaise(page, REPERES.laTour);
+      await page.waitForTimeout(1500);
+
+      const r = await page.evaluate(async (coord) => {
+        const carte = window.__carteTest;
+        const pa = carte.project(coord);
+        const largeur = carte.getCanvas().clientWidth;
+        const hauteur = carte.getCanvas().clientHeight;
+        // Le cercle visible le plus proche, hors celui de la fiche ouverte.
+        const voisin = carte.queryRenderedFeatures([[0, 0], [largeur, hauteur]], { layers: ['falaises'] })
+          .map((f) => ({ c: f.geometry.coordinates, d: Math.hypot(carte.project(f.geometry.coordinates).x - pa.x, carte.project(f.geometry.coordinates).y - pa.y) }))
+          .filter((o) => o.d > 8)
+          .sort((a, b) => a.d - b.d)[0];
+        if (!voisin) return null;
+        const depart = carte.project(voisin.c);
+        const ys = [];
+        let suivre = true;
+        const echantillonner = () => { ys.push(carte.project(voisin.c).y); if (suivre) requestAnimationFrame(echantillonner); };
+        echantillonner();
+        const canvas = carte.getCanvas();
+        const cadre = canvas.getBoundingClientRect();
+        const commun = { bubbles: true, clientX: cadre.left + depart.x, clientY: cadre.top + depart.y, button: 0 };
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          canvas.dispatchEvent(new MouseEvent(type, commun));
+        }
+        await new Promise((res) => setTimeout(res, 1200));
+        suivre = false;
+        return { depart: depart.y, arrivee: ys[ys.length - 1], min: Math.min(...ys), max: Math.max(...ys) };
+      }, REPERES.laTour.coord);
+
+      assert.ok(r, 'aucun secteur voisin visible à zoom 16 autour de La Tour');
+      // Le trajet reste entre le départ et l'arrivée, à 3 px près : pas de saut au-delà.
+      const bas = Math.min(r.depart, r.arrivee) - 3;
+      const haut = Math.max(r.depart, r.arrivee) + 3;
+      assert.ok(r.min >= bas && r.max <= haut,
+        `le voisin va de ${r.depart.toFixed(0)} à ${r.arrivee.toFixed(0)} px mais passe par ${r.min.toFixed(0)}-${r.max.toFixed(0)} px`);
+    } finally {
+      await contexte.close();
+    }
+  });
+});
