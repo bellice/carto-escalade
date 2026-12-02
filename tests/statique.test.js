@@ -914,9 +914,15 @@ describe('Lisibilité : échelle typographique', () => {
     // Découpage par indexOf plutôt que par expression régulière : le bloc
     // s'étend sur plusieurs règles, et une regex multiligne ici demandait
     // des échappements que la moindre réécriture du fichier casse.
-    const debut = css.indexOf('@media (pointer: coarse)');
-    assert.ok(debut > 0, 'Bloc @media (pointer: coarse) introuvable');
-    const bloc = css.slice(debut, css.indexOf('\n}', debut));
+    // Tous les blocs (pointer: coarse), pas le premier : chaque feuille a le
+    // sien, et le premier dans l'ordre de concaténation change dès qu'une
+    // feuille en gagne un.
+    let bloc = '';
+    for (let debut = css.indexOf('@media (pointer: coarse)'); debut > -1;
+      debut = css.indexOf('@media (pointer: coarse)', debut + 1)) {
+      bloc += css.slice(debut, css.indexOf('\n}', debut)) + '\n';
+    }
+    assert.ok(bloc, 'Bloc @media (pointer: coarse) introuvable');
 
     // La légende peut grandir librement : min-height suffit.
     assert.match(bloc, /\.legende-toggle\s*\{[^}]*min-height:\s*44px/,

@@ -124,7 +124,9 @@
 @media (pointer: coarse) {
   .legende-toggle { min-height: 44px; padding: 4px 12px; }
   .case-ensoleillement { min-height: 44px; }
-  .legende-cotation-bornes select { min-height: 44px; }
+  /* Les listes De / à : voir adaptations.css, la règle de base y est posée plus
+     tard et gagnerait sur un min-height écrit ici. */
+  .btn-reinitialiser-filtres { min-height: 44px; padding-inline: 14px; }
   /* Curseur de trajet : 254x16 mesuré. La piste reste fine (le navigateur la
      centre dans la boite), seule la zone attrapable grandit — c'est elle
      qu'on vise en glissant le pouce. */

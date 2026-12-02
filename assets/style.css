@@ -52,6 +52,17 @@ a:visited { color: var(--forest); }
   .home p a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* Liens d'achat de sources.html : seuls dans leur colonne. Les liens placés
+     dans une phrase (mentions légales, auteur d'une source) restent à la
+     hauteur de leur ligne : WCAG 2.5.5 les exempte, et 44px les ferait
+     déborder sur les lignes voisines. */
+  .liste-sources .source-achat {
+    display: inline-flex;
+    align-items: center;
     min-height: 44px;
   }
 }

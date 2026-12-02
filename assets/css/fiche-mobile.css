@@ -150,6 +150,24 @@
   .popup .parking-ligne,
   .popup .gps-copie { min-height: 44px; }
   .popup .parkings-list { gap: 0; }
+  /* Liens de texte de la fiche : secteurs, Oblyk / C2C, achat du topo, partage.
+     Tous sont des enfants de flex : ils grandissent sans déborder sur leurs
+     voisins. Le partage garde son texte à la même hauteur (marge réduite de la
+     moitié de ce que la cible gagne). */
+  .popup .lien-secteur,
+  .popup .actions-secondaires a,
+  .popup .topo-achat {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .popup .btn-partager {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 2px;
+  }
   .popup a.btn-primary {
     display: flex;
     align-items: center;

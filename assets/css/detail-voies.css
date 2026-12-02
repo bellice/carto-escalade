@@ -77,6 +77,9 @@
   color: var(--paper);
   cursor: default;
 }
+@media (pointer: coarse) {
+  .btn-tri-voies { min-height: 44px; min-width: 44px; }
+}
 
 /* "← Retour" ancré en bas (sticky), pas en haut à côté du titre (1er/2e jet,
    abandonnés) : sur mobile, une fois la fiche quasi plein écran, un bouton

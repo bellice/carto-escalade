@@ -64,6 +64,11 @@
   border-radius: var(--radius);
   padding: 2px 4px;
 }
+/* Après la règle de base : elle pose min-height: 32px sans condition et, à
+   spécificité égale, écrasait le 44px tactile écrit dans legende-filtres.css. */
+@media (pointer: coarse) {
+  .legende-cotation-bornes select { min-height: 44px; }
+}
 
 /* ===== Champs de saisie sur mobile : 16 px minimum =====
    iOS Safari zoome automatiquement la page quand on met le focus sur un

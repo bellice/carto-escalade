@@ -130,3 +130,103 @@ describe('Bordure des contrôles : visible sur le fond', () => {
     });
   }
 });
+
+// Cibles tactiles : 44 px, sur tous les états où le site propose une action,
+// fiches comprises. tests/parcours/mobile.test.js ne mesure que des pages sans
+// fiche ouverte, avec un plancher de 24 px (WCAG 2.5.8) : les liens de la fiche
+// à 20 px et les champs à 32-39 px y passaient.
+// Exemptions, comme ailleurs dans le dépôt : les noms de site et de secteur de
+// la carte (contrôle équivalent : la recherche), et les liens placés dans une
+// phrase (WCAG 2.5.5, exception « inline » : les agrandir déborderait sur les
+// lignes voisines).
+const PETITES_CIBLES = () => {
+  const out = [];
+  for (const el of document.querySelectorAll('a, button, input, select, summary, [role=button]')) {
+    if (el.classList.contains('label-site') || el.classList.contains('label-secteur')) continue;
+    if (el.closest('[inert], [hidden]')) continue;
+    const b = el.getBoundingClientRect();
+    if (!b.width || !b.height) continue;
+    if (getComputedStyle(el).visibility === 'hidden') continue;
+    // Les lignes d'un champ radio ou case sont portées par leur <label>.
+    if (el.matches('input[type=radio], input[type=checkbox]')) continue;
+    if (el.tagName === 'A' && el.parentElement &&
+        [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const ap = getComputedStyle(el, '::after');
+    const etendue = ap.content && ap.content !== 'none' && ap.position === 'absolute';
+    const h = Math.max(b.height, etendue ? parseFloat(ap.height) || 0 : 0);
+    const l = Math.max(b.width, etendue ? parseFloat(ap.width) || 0 : 0);
+    if (h < 43.5 || l < 43.5) {
+      out.push(`${Math.round(l)}x${Math.round(h)} « ${(el.getAttribute('aria-label') || el.textContent || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 30)} »`);
+    }
+  }
+  return out;
+};
+
+describe('Cibles tactiles : 44 px partout, fiches comprises', () => {
+  for (const nom of Object.keys(MOTEURS)) {
+    test(`${nom} : carte, filtres, fiche de secteur, détail des voies, fiche de parking`, { timeout: 180000 }, async (t) => {
+      if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
+      const { contexte, page } = await ouvrir(nom);
+      try {
+        const petites = {};
+        const mesurer = async (etat) => { petites[etat] = await page.evaluate(PETITES_CIBLES); };
+        await mesurer('carte');
+        await page.fill('.recherche-champ input', 'a');
+        await mesurer('recherche saisie');
+        await page.fill('.recherche-champ input', '');
+        await page.click('#btn-vue-filtres');
+        await page.waitForTimeout(400);
+        await mesurer('filtres');
+        await page.click('#btn-vue-carte');
+        await page.waitForTimeout(300);
+
+        await ouvrirFalaise(page, REPERES.laTour);
+        await mesurer('fiche de secteur');
+        await page.click('.popup .btn-voir-detail-voies');
+        await page.waitForSelector('.btn-tri-voies', { timeout: 10000 });
+        await page.waitForTimeout(400);
+        await mesurer('détail des voies');
+
+        // Fiche de parking : page neuve (les marqueurs hors de la vue ne sont pas dans le DOM),
+        // sur le parking qui dessert le plus de secteurs, donc la liste la plus longue.
+        const neuve = await ouvrir(nom);
+        try {
+          const parking = await neuve.page.evaluate(async () => {
+            const geo = await (await fetch('data.geojson')).json();
+            const compte = new Map();
+            for (const f of geo.features) for (const n of f.properties.parking_associe || []) compte.set(n, (compte.get(n) || 0) + 1);
+            const nom = [...compte.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+            [...document.querySelectorAll('.maplibregl-marker')]
+              .find((e) => (e.getAttribute('aria-label') || '').includes(nom))?.click();
+            return nom;
+          });
+          assert.ok(parking, 'aucun parking associé dans les données');
+          await neuve.page.waitForSelector('.popup .actions', { timeout: 10000 });
+          await neuve.page.waitForTimeout(500);
+          petites['fiche de parking'] = await neuve.page.evaluate(PETITES_CIBLES);
+        } finally {
+          await neuve.contexte.close();
+        }
+
+        const restes = Object.fromEntries(Object.entries(petites).filter(([, v]) => v.length));
+        assert.deepEqual(restes, {}, `${nom} : cibles sous 44 px`);
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+
+  for (const chemin of ['/index.html', '/404.html', '/mentions-legales.html', '/sources.html']) {
+    test(`chromium : ${chemin}`, { timeout: 60000 }, async (t) => {
+      if (!navigateurs.chromium) return t.skip('chromium indisponible sur cette machine');
+      const { contexte, page } = await nouveauContexte(navigateurs.chromium,
+        { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+      try {
+        await page.goto(serveur.base + chemin, { waitUntil: 'networkidle' });
+        assert.deepEqual(await page.evaluate(PETITES_CIBLES), [], `${chemin} : cibles sous 44 px`);
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+});

@@ -347,3 +347,11 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* Cibles de 44px au doigt. Le « × » grandit pour de vrai : sa pastille d'appui
+   (voir adaptations.css) devient un disque de 44px dans un champ de 44px. */
+@media (pointer: coarse) {
+  .recherche-champ input { min-height: 44px; padding-right: 44px; }
+  .recherche button { min-height: 44px; min-width: 44px; }
+  .recherche-champ .btn-effacer { width: 44px; height: 44px; right: 0; }
+}
