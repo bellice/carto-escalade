@@ -44,9 +44,6 @@ L'arborescence détaillée, fichier par fichier, est dans
 - [Déploiement](docs/deploiement.md) : GitHub Pages, domaine `tokelau.fr`.
 - [Schéma des données](docs/donnees.md) : format de `data.geojson`.
 - [Hors-ligne et fond de carte](docs/hors-ligne.md) : service worker, « Préparer le hors-ligne », bande passante.
-- [Charte graphique](charte-graphique.html) : palette, typographie et composants, à
-  ouvrir directement dans un navigateur (elle s'appuie sur les vraies feuilles
-  de style du site).
 
 ## Licence
 
