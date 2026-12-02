@@ -1629,8 +1629,9 @@ describe('Licences', () => {
 
   test('package.json et README déclarent la licence', async () => {
     assert.equal(JSON.parse(await lire('package.json')).license, 'MIT');
-    const readme = await lire('README.md');
-    assert.ok(readme.includes('](LICENSE.txt)'), 'README.md ne renvoie plus vers LICENSE.txt');
+    // README affiché par GitHub : .github/README.md (le README.md de la racine reste local).
+    const readme = await lire('.github/README.md');
+    assert.ok(readme.includes('](../LICENSE.txt)'), '.github/README.md ne renvoie plus vers LICENSE.txt');
   });
 });
 
