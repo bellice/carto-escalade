@@ -57,6 +57,15 @@ a:visited { color: var(--forest); }
     min-height: 44px;
     min-width: 44px;
   }
+  /* Le lieu cité dans la ligne d'auteur d'une source est un lien dans une phrase :
+     exempté (WCAG 2.5.8), il garde la hauteur de sa ligne. Sans cette ligne,
+     `.home p a` le portait à 44px et ouvrait un grand vide entre le titre du
+     topo, son auteur et le lien d'achat. */
+  .home .source-auteur a {
+    display: inline;
+    min-height: 0;
+    min-width: 0;
+  }
   /* Pied de page : un <nav> et non un <p>, donc hors de `.home p a`. Les
      séparateurs « · » deviennent des éléments de flex, d'où le gap. */
   .pied-de-page {
