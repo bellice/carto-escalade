@@ -1084,7 +1084,7 @@ describe('Manifeste et installation', () => {
   });
 
   // Le piège de ce déploiement : le site est servi depuis un SOUS-CHEMIN
-  // (bellice.github.io/carto-escalade/). Une URL commençant par « / » y
+  // (bellice.github.io/tokelau/). Une URL commençant par « / » y
   // pointerait sur la racine du domaine — l'application s'installerait en
   // ouvrant une 404.
   test('toutes ses URL sont relatives (site servi depuis un sous-chemin)', async () => {

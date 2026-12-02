@@ -260,7 +260,7 @@ tard, sans réseau pour rattraper). Deux parades, cumulables :
 
 Le manifeste vit à la racine, avec `icones/`. Toutes ses URL sont
 **relatives** (`start_url: "./"`, `scope: "./"`) : le site est servi depuis un
-sous-chemin (`bellice.github.io/carto-escalade/`), un `/` initial pointerait
+sous-chemin (`bellice.github.io/tokelau/`), un `/` initial pointerait
 sur la racine du domaine. Les icônes sont les seuls bitmaps du site et ne sont
 jamais sur le chemin de rendu — le navigateur ne les récupère qu'à
 l'installation. Régénérables : `node outils/generer-icones.js`.

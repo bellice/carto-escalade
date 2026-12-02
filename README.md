@@ -7,8 +7,8 @@ réseau. En ligne : <https://tokelau.fr>.
 ## Démarrage rapide
 
 ```sh
-git clone https://github.com/bellice/carto-escalade.git
-cd carto-escalade
+git clone https://github.com/bellice/tokelau.git
+cd tokelau
 python -m http.server 8000      # puis http://localhost:8000/
 ```
 
