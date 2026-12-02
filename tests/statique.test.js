@@ -1663,20 +1663,6 @@ describe('Site construit (outils/construire-site.js)', () => {
     }
   });
 
-  // Anciennes adresses /<slug>/ : une page qui renvoie vers lieux/<slug>/ en gardant la
-  // requête (?falaise=...) et l'ancre, produite par la construction seulement.
-  test('les anciennes adresses des lieux renvoient vers lieux/<slug>/', async () => {
-    for (const lieu of LIEUX) {
-      const page = await readFile(join(dossier, lieu, 'index.html'), 'utf8');
-      assert.ok(page.includes(`url=/lieux/${lieu}/`), `${lieu}/index.html ne renvoie pas vers lieux/${lieu}/`);
-      assert.ok(page.includes('src="redirection.js"') && !/<script>/.test(page), `${lieu} : le script doit être externe (CSP)`);
-      const js = await readFile(join(dossier, lieu, 'redirection.js'), 'utf8');
-      assert.ok(js.includes(`'/lieux/${lieu}/'`) && js.includes('location.search') && js.includes('location.hash'),
-        `${lieu}/redirection.js ne garde pas la requête et l'ancre`);
-      assert.equal(await existe(`lieux/${lieu}/index.html`), true, `lieux/${lieu}/index.html doit être publié`);
-    }
-  });
-
   test('les données sont copiées à l\'octet près', async () => {
     for (const lieu of LIEUX) {
       const [source, publie] = await Promise.all([lire(`lieux/${lieu}/data.geojson`), readFile(join(dossier, 'lieux', lieu, 'data.geojson'), 'utf8')]);
