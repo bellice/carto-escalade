@@ -311,10 +311,11 @@ a:visited { color: var(--forest); }
 /* Discret : obligation légale (mentions légales), pas une invitation à
    cliquer — ne doit pas concurrencer la liste des lieux ni la note ci-dessus. */
 .pied-de-page {
-  margin: 40px 0 0;
-  font-size: var(--fs-xs);
+  margin: 28px 0 0;
+  font-size: var(--fs-base);
 }
-.pied-de-page a {
+.pied-de-page a,
+.pied-de-page [aria-current] {
   color: var(--muted);
 }
 
