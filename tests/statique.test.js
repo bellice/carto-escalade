@@ -1204,7 +1204,6 @@ describe('Pages HTML', () => {
     const internes = entrees
       .filter((e) => e.isFile() && e.name.endsWith('.html') && !pages.includes(e.name))
       .map((e) => e.name);
-    assert.ok(internes.length > 0, 'aucune page interne trouvée — la découverte est-elle cassée ?');
     for (const page of internes) {
       const html = await lire(page);
       for (const [, corps] of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) {
@@ -1647,7 +1646,9 @@ describe('Site construit (outils/construire-site.js)', () => {
   const existe = (rel) => stat(join(dossier, rel)).then(() => true, () => false);
 
   test('les fichiers internes ne sont pas publiés, le site si', async () => {
-    for (const rel of ['tests', 'outils', 'README.md', 'package.json', '.github', '.git']) {
+    // Tout .md de la racine, présent ou non dans le dépôt public (notes locales).
+    const racineMd = (await readdir(RACINE)).filter((n) => n.endsWith('.md'));
+    for (const rel of ['tests', 'outils', 'package.json', '.github', '.git', ...racineMd]) {
       assert.equal(await existe(rel), false, `${rel} ne doit pas être publié`);
     }
     for (const rel of ['index.html', 'sw.js', 'manifest.webmanifest', '404.html', 'assets/style.css',

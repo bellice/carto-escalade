@@ -2,3 +2,5 @@
 node_modules/
 _site/
 charte-graphique.html
+docs/audit-*.md
+redaction.html

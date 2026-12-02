@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Jamais publiés, quoi que dise _config.yml. Tout fichier ou dossier caché (nom
-// commençant par un point : .git, .github, .vite, réglages d'outils) l'est aussi.
+// commençant par un point : .git, .github, .vite, réglages d'outils) l'est aussi, de même que tout .md à la racine du dépôt.
 const TOUJOURS_EXCLUS = ['_site', '_config.yml', 'node_modules'];
 
 const ESPACE_COMMENTAIRE = /[ \t]/;
@@ -199,7 +199,7 @@ export function construire(source, destination) {
     for (const nom of readdirSync(dossier)) {
       const chemin = join(dossier, nom);
       const rel = relative(racine, chemin).split(sep).join('/');
-      if (exclus.has(rel) || nom.startsWith('.')) continue;
+      if (exclus.has(rel) || nom.startsWith('.') || (dossier === racine && nom.endsWith('.md'))) continue;
       if (statSync(chemin).isDirectory()) { copier(chemin); continue; }
       const extension = nom.slice(nom.lastIndexOf('.'));
       // Code tiers copié tel quel : retirer ses commentaires en changerait les octets.

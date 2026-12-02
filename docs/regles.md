@@ -30,7 +30,7 @@ JavaScript en modules ES, aucune dépendance en production.
   y a mené. Pas de phrases entières en majuscules pour l'emphase (sauf acronyme
   réel : CSP, WCAG, DOM).
 - Un choix de mot ou de formulation (pourquoi ce texte plutôt qu'un autre) est
-  documenté dans [redaction.html](../redaction.html), pas en commentaire dans le
+  documenté dans le journal de rédaction (non versionné), pas en commentaire dans le
   HTML, sauf si sa perte casserait autre chose qu'une phrase.
 
 ## Fonctionne sans JavaScript
