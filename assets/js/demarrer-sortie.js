@@ -31,5 +31,5 @@ const conteneur = document.getElementById('map');
 initCarte((conteneur && conteneur.dataset.donnees) || 'data.geojson');
 
 // Scope racine : le SW couvre aussi l'accueil et les autres lieux.
-// '../' : les dossiers de lieu sont à un niveau de la racine.
-enregistrerServiceWorker('../sw.js', { scope: '../' });
+// '../../' : les dossiers de lieu sont à deux niveaux de la racine (lieux/<slug>/).
+enregistrerServiceWorker('../../sw.js', { scope: '../../' });

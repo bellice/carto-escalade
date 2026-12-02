@@ -23,7 +23,7 @@ export const REPERES = {
 // falaises drômoises précises, choisies pour ce qu'elles couvrent : ces
 // parcours ne se dupliquent donc pas par lieu. C'est LIEUX (ci-dessous) qui
 // assure qu'un nouveau lieu démarre, sans rejouer 20 fois le même scénario.
-export const CHEMIN_SORTIE = '/vallee-drome-diois/index.html';
+export const CHEMIN_SORTIE = '/lieux/vallee-drome-diois/index.html';
 
 // Les lieux publiés, découverts et non énumérés : tout dossier portant un
 // data.geojson. Miroir de trouverLieux() dans statique.test.js.
@@ -33,10 +33,10 @@ export async function trouverLieux() {
   const { join } = await import('node:path');
   const racine = fileURLToPath(new URL('..', import.meta.url));
   const lieux = [];
-  for (const e of await readdir(racine, { withFileTypes: true })) {
-    if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules') continue;
+  for (const e of await readdir(join(racine, 'lieux'), { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
     try {
-      await readFile(join(racine, e.name, 'data.geojson'), 'utf8');
+      await readFile(join(racine, 'lieux', e.name, 'data.geojson'), 'utf8');
       lieux.push(e.name);
     } catch { /* pas un dossier de lieu */ }
   }

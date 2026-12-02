@@ -37,7 +37,7 @@ describe('Chaque lieu publié démarre', () => {
       const { contexte, page, erreurs, violationsCsp } = await nouveauContexte(navigateur);
       try {
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
 
         const etat = await page.evaluate(() => ({
@@ -125,7 +125,7 @@ describe('Vocabulaire de la légende', () => {
       const { contexte, page } = await nouveauContexte(navigateur, { viewport: { width: 390, height: 844 } });
       try {
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
         await page.waitForTimeout(700);
 

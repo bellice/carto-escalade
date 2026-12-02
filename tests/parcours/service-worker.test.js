@@ -202,7 +202,7 @@ describe('Mise à jour', () => {
           // demande des fichiers du site : le worker les revalide.
           serveur.redeployer();
           await page.evaluate(() => Promise.all(
-            ['assets/js/utils.js', 'assets/js/popups.js', 'assets/css/fiche.css', 'vallee-drome-diois/data.geojson']
+            ['assets/js/utils.js', 'assets/js/popups.js', 'assets/css/fiche.css', 'lieux/vallee-drome-diois/data.geojson']
               .map((u) => fetch(`${location.origin}/${u}`).then((r) => r.text()))));
           await page.waitForTimeout(2500);
           assert.equal(await bandeau(page), null, 'Aucun bandeau quand seuls les ETag ont changé');

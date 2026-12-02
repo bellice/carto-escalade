@@ -10,7 +10,7 @@
 # celui de Jekyll, que Pages applique si le déploiement repasse à la branche.
 # Les fichiers et dossiers cachés (.git, .github, .vite…) ne sont jamais publiés.
 #
-# NE PAS y ajouter de dossier de lieu (vallee-drome-diois, presquile-crozon…) :
+# NE PAS y ajouter lieux/ ni un de ses sous-dossiers (lieux/vallee-drome-diois…) :
 # c'est le site lui-même.
 exclude:
   - tests/

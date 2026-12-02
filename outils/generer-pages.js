@@ -31,7 +31,7 @@ const collation = new Intl.Collator('fr');
 // l'accueil. Une donnée incomplète fait échouer la génération plutôt que de
 // laisser disparaître un secteur de la liste.
 function secteursParSite(racine, slug) {
-  const donnees = JSON.parse(readFileSync(join(racine, slug, 'data.geojson'), 'utf8'));
+  const donnees = JSON.parse(readFileSync(join(racine, 'lieux', slug, 'data.geojson'), 'utf8'));
   const groupes = new Map();
   for (const { properties: p } of donnees.features) {
     if (p.categorie !== 'falaise') continue;
@@ -114,7 +114,7 @@ export function genererPages(racine = RACINE) {
       .replaceAll('{{description}}', echapperAttribut(lieu.description));
     const reste = /\{\{[^}]*\}\}/.exec(html);
     if (reste) throw new Error(`gabarit-carte.html : marqueur inconnu ${reste[0]}`);
-    return { slug: lieu.slug, chemin: `${lieu.slug}/index.html`, html };
+    return { slug: lieu.slug, chemin: `lieux/${lieu.slug}/index.html`, html };
   });
 }
 

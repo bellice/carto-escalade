@@ -215,7 +215,45 @@ export function construire(source, destination) {
     }
   }
   copier(racine);
+  bilan.fichiers += ecrireRedirections(racine, sortie);
   return bilan;
+}
+
+// Anciennes adresses : avant lieux/<slug>/, la carte d'un lieu vivait à /<slug>/ et
+// des liens partagés (?falaise=...) y pointent encore. Chaque ancien dossier est
+// recréé dans la sortie seulement (jamais dans le dépôt) avec une page qui renvoie
+// vers la nouvelle adresse en gardant la requête et l'ancre. Le script est un fichier
+// à part : la CSP de ces pages interdit les scripts en ligne. Le lien meta refresh
+// couvre le cas sans JavaScript.
+function pageRedirection(slug) {
+  return `<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'">
+<meta http-equiv="refresh" content="0; url=/lieux/${slug}/">
+<meta name="robots" content="noindex">
+<title>Page déplacée</title>
+</head>
+<body>
+<p><a href="/lieux/${slug}/">Cette page a déménagé.</a></p>
+<script src="redirection.js"></script>
+</body>
+</html>
+`;
+}
+
+function ecrireRedirections(racine, sortie) {
+  let n = 0;
+  let slugs = [];
+  try { slugs = readdirSync(join(racine, 'lieux')).filter((nom) => statSync(join(racine, 'lieux', nom)).isDirectory() && !nom.startsWith('.')); } catch { /* pas de dossier lieux/ */ }
+  for (const slug of slugs) {
+    mkdirSync(join(sortie, slug), { recursive: true });
+    writeFileSync(join(sortie, slug, 'index.html'), pageRedirection(slug));
+    writeFileSync(join(sortie, slug, 'redirection.js'), `location.replace('/lieux/${slug}/' + location.search + location.hash);\n`);
+    n += 2;
+  }
+  return n;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

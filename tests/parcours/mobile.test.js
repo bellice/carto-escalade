@@ -37,7 +37,7 @@ describe('Fiche parking chargée', () => {
       const { contexte, page } = await nouveauContexte(navigateur, { viewport: { width: 390, height: 844 } });
       try {
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
 
         // Le parking qui dessert le plus de secteurs : c'est lui qui fait mal.
@@ -99,7 +99,7 @@ describe('Fiche parking chargée', () => {
 // La zone attrapable n'est pas toujours la boîte visible : deux contrôles
 // l'étendent par un ::after transparent, pour ne pas encombrer la carte.
 describe('Cibles tactiles', () => {
-  const PAGES = ['/index.html', '/404.html', ...LIEUX.map((l) => `/${l}/index.html`)];
+  const PAGES = ['/index.html', '/404.html', ...LIEUX.map((l) => `/lieux/${l}/index.html`)];
   for (const page of PAGES) {
     test(`${page} : aucune cible sous 24px au doigt`, { timeout: 90000 }, async () => {
       const carte = !['/index.html', '/404.html'].includes(page);
@@ -157,7 +157,7 @@ describe('Nom du lieu selon la largeur', () => {
       for (const [largeur, attendu] of [[641, 'titre-long'], [640, 'titre-court'], [390, 'titre-court']]) {
         const { contexte, page } = await nouveauContexte(navigateur, { viewport: { width: largeur, height: 700 } });
         try {
-          await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+          await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
           await page.waitForSelector('.btn-preparer', { timeout: 20000 });
 
           const r = await page.evaluate(() => {
@@ -591,7 +591,7 @@ describe('Panneau Filtres : bouton « Voir N secteurs »', () => {
     const { contexte, page } = await nouveauContexte(navigateur,
       { viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true });
     try {
-      await page.goto(serveur.base + '/cassis-ciotat/index.html', { waitUntil: 'networkidle' });
+      await page.goto(serveur.base + '/lieux/cassis-ciotat/index.html', { waitUntil: 'networkidle' });
       await page.waitForTimeout(1500);
       const bouton = page.locator('#btn-vue-carte');
       assert.equal((await bouton.textContent()).trim(), 'Carte');

@@ -12,7 +12,7 @@ const CACHE_PREFIXE = 'sorties-escalade-v';
 // À bumper quand un module est ajouté à la coquille : un module absent du
 // cache fait échouer l'import au premier chargement hors ligne, et toute la
 // carte tombe. Le rafraîchissement paresseux ne le rattrape pas.
-const CACHE_NAME = `${CACHE_PREFIXE}15`;
+const CACHE_NAME = `${CACHE_PREFIXE}16`;
 
 // Cache SÉPARÉ du fond de carte, à ne surtout pas fusionner avec la coquille :
 // il n'est pas versionné par CACHE_NAME, sans quoi bumper la coquille pour
@@ -77,14 +77,14 @@ const PRECACHE = [
   // (leurs URLs dépendent du modèle du jour) : mises en cache au fil des vues.
   'https://tiles.openfreemap.org/styles/positron',
   // Sorties (une entrée par dossier) :
-  './vallee-drome-diois/index.html',
-  './vallee-drome-diois/data.geojson',
-  './presquile-crozon/index.html',
-  './presquile-crozon/data.geojson',
-  './dentelles-montmirail/index.html',
-  './dentelles-montmirail/data.geojson',
-  './cassis-ciotat/index.html',
-  './cassis-ciotat/data.geojson',
+  './lieux/vallee-drome-diois/index.html',
+  './lieux/vallee-drome-diois/data.geojson',
+  './lieux/presquile-crozon/index.html',
+  './lieux/presquile-crozon/data.geojson',
+  './lieux/dentelles-montmirail/index.html',
+  './lieux/dentelles-montmirail/data.geojson',
+  './lieux/cassis-ciotat/index.html',
+  './lieux/cassis-ciotat/data.geojson',
 ];
 
 // Sans ce pré-cache, la première ouverture d'une fiche paie une latence

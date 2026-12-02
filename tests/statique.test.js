@@ -34,12 +34,12 @@ const lireSiPresent = (rel) => lire(rel).catch((e) => (e.code === 'ENOENT' ? nul
 // le premier, et le nouveau ne serait couvert par rien — un oubli invisible,
 // puisque la suite resterait verte.
 async function trouverLieux() {
-  const entrees = await readdir(RACINE, { withFileTypes: true });
+  const entrees = await readdir(join(RACINE, 'lieux'), { withFileTypes: true });
   const lieux = [];
   for (const e of entrees) {
-    if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules') continue;
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
     try {
-      await readFile(join(RACINE, e.name, 'data.geojson'), 'utf8');
+      await readFile(join(RACINE, 'lieux', e.name, 'data.geojson'), 'utf8');
       lieux.push(e.name);
     } catch { /* pas un dossier de lieu */ }
   }
@@ -49,11 +49,11 @@ const LIEUX = await trouverLieux();
 // La CSS de la page carte tient en plusieurs feuilles dont l'ordre EST la
 // cascade : on les relit dans l'ordre des <link> d'une page, comme le navigateur.
 async function lireCarteCss() {
-  const html = await lire(`${LIEUX[0]}/index.html`);
-  const feuilles = [...html.matchAll(/href="\.\.\/(assets\/css\/[\w-]+\.css)"/g)].map((m) => m[1]);
+  const html = await lire(`lieux/${LIEUX[0]}/index.html`);
+  const feuilles = [...html.matchAll(/href="\.\.\/\.\.\/(assets\/css\/[\w-]+\.css)"/g)].map((m) => m[1]);
   return (await Promise.all(feuilles.map(lire))).join('\n');
 }
-const geojsonDe = async (lieu) => JSON.parse(await lire(`${lieu}/data.geojson`));
+const geojsonDe = async (lieu) => JSON.parse(await lire(`lieux/${lieu}/data.geojson`));
 
 // Même principe que trouverLieux ci-dessus, appliqué aux pages : toute page
 // RÉELLEMENT publiée est couverte, sans liste à tenir à jour. La liste écrite à
@@ -136,11 +136,11 @@ describe('Service worker : pré-cache', () => {
   test('les feuilles de assets/css sont liées dans le même ordre par chaque lieu, et pré-cachées', async () => {
     const sw = await lire('sw.js');
     const surDisque = (await readdir(join(RACINE, 'assets/css'))).filter((f) => f.endsWith('.css')).sort();
-    const liste = async (rel) => [...(await lire(rel)).matchAll(/href="\.\.\/assets\/css\/([\w-]+\.css)"/g)].map((m) => m[1]);
-    const reference = await liste(`${LIEUX[0]}/index.html`);
+    const liste = async (rel) => [...(await lire(rel)).matchAll(/href="\.\.\/\.\.\/assets\/css\/([\w-]+\.css)"/g)].map((m) => m[1]);
+    const reference = await liste(`lieux/${LIEUX[0]}/index.html`);
     assert.deepEqual([...reference].sort(), surDisque, 'Une feuille de assets/css est absente des pages, ou liée sans exister.');
     for (const lieu of LIEUX) {
-      assert.deepEqual(await liste(`${lieu}/index.html`), reference, `${lieu} : feuilles différentes ou dans un autre ordre (la cascade en dépend).`);
+      assert.deepEqual(await liste(`lieux/${lieu}/index.html`), reference, `${lieu} : feuilles différentes ou dans un autre ordre (la cascade en dépend).`);
     }
     // noscript.css est exemptée du pré-cache : elle ne sert que quand JavaScript
     // est désactivé, et le service worker, qui est du JavaScript, n'existe alors
@@ -222,7 +222,7 @@ describe('Lieux publiés', () => {
       const reste = 100 - parts.reduce((a, b) => a + b, 0);
       brut.map((n, i) => [i, (n * 100) / total - parts[i]]).sort((a, b) => b[1] - a[1]).slice(0, reste).forEach(([i]) => parts[i]++);
 
-      const svg = new RegExp(`href="${lieu}/"[\\s\\S]*?<svg class="niveaux"[^>]*>([\\s\\S]*?)</svg>`).exec(html);
+      const svg = new RegExp(`href="lieux/${lieu}/"[\\s\\S]*?<svg class="niveaux"[^>]*>([\\s\\S]*?)</svg>`).exec(html);
       assert.ok(svg, `${lieu} : pas de barre .niveaux sur l'accueil`);
       const textes = [...svg[1].matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1]);
       assert.deepEqual(textes, [`≤5 ${parts[0]} %`, `6 ${parts[1]} %`, `7+ ${parts[2]} %`],
@@ -236,7 +236,7 @@ describe('Lieux publiés', () => {
     const html = await lire('index.html');
     for (const lieu of LIEUX) {
       const bloc = new RegExp(
-        `href="${lieu}/"[\\s\\S]*?class="sortie-chiffres">([^<]+)<`
+        `href="lieux/${lieu}/"[\\s\\S]*?class="sortie-chiffres">([^<]+)<`
       ).exec(html);
       assert.ok(bloc, `${lieu} : pas de ligne .sortie-chiffres sur l'accueil`);
 
@@ -357,7 +357,7 @@ for (const lieu of LIEUX) describe(`Données exportées — ${lieu}`, () => {
 
   test('chaque falaise avec des voies pointe vers un fichier routes existant', async () => {
     const geo = await geojsonDe(lieu);
-    const fichiers = new Set(await readdir(join(RACINE, `${lieu}/routes`)));
+    const fichiers = new Set(await readdir(join(RACINE, `lieux/${lieu}/routes`)));
 
     for (const f of geo.features) {
       const p = f.properties;
@@ -531,7 +531,7 @@ describe('Filtre Style', () => {
 
   for (const lieu of LIEUX) {
     test(`${lieu} : la page porte le contrôle « Pratique », masqué au départ, « Tous » coché`, async () => {
-      const html = await lire(`${lieu}/index.html`);
+      const html = await lire(`lieux/${lieu}/index.html`);
       assert.match(html, /<div[^>]*id="legende-style"[^>]*\shidden[\s>]/,
         `${lieu} : #legende-style absent ou visible avant que carte.js ne juge les données`);
       for (const s of ['tous', ...STYLES]) {
@@ -704,7 +704,7 @@ for (const lieu of LIEUX) describe(`Détail des voies exporté — ${lieu}`, () 
     for (const f of geo.features) {
       const p = f.properties;
       if (p.categorie !== 'falaise' || !p.routes) continue;
-      const site = JSON.parse(await lire(`${lieu}/routes/${p.routes}.json`));
+      const site = JSON.parse(await lire(`lieux/${lieu}/routes/${p.routes}.json`));
       const entree = site[String(p.routes_falaise)];
       assert.ok(entree, `${p.nom} : absent de routes/${p.routes}.json`);
       assert.equal((entree.voies_sportives || []).length, p.nb_voie_sportive, `${p.nom} : voies sportives détaillées ≠ compteur`);
@@ -1133,7 +1133,7 @@ describe('Manifeste et installation', () => {
   });
 
   test('chaque page lie le manifeste par un chemin qui résout', async () => {
-    for (const page of ['index.html', ...LIEUX.map((l) => `${l}/index.html`)]) {
+    for (const page of ['index.html', ...LIEUX.map((l) => `lieux/${l}/index.html`)]) {
       const html = await lire(page);
       const lien = /<link\s+rel="manifest"\s+href="([^"]+)"/.exec(html);
       assert.ok(lien, `${page} : pas de <link rel="manifest">`);
@@ -1224,7 +1224,7 @@ describe('Pages HTML', () => {
   // écrans — sans que rien d'autre ne le signale.
   test('chaque page carte porte un nom long et un nom court', async () => {
     for (const lieu of LIEUX) {
-      const html = await lire(`${lieu}/index.html`);
+      const html = await lire(`lieux/${lieu}/index.html`);
       const long = /<span class="titre-long">([^<]+)<\/span>/.exec(html);
       const court = /<span class="titre-court">([^<]+)<\/span>/.exec(html);
       assert.ok(long, `${lieu} : pas de <span class="titre-long"> dans le <h1>`);
@@ -1254,7 +1254,7 @@ describe('Pages HTML', () => {
   // portent le lieu. Toute autre différence est une modification faite dans une
   // page et oubliée dans les autres.
   test('les pages carte ne diffèrent que par le titre, la description, le <h1> et le repli', async () => {
-    const normalise = async (lieu) => (await lire(`${lieu}/index.html`))
+    const normalise = async (lieu) => (await lire(`lieux/${lieu}/index.html`))
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/<title>[^<]*<\/title>/, '<title></title>')
       .replace(/<meta name="description" content="[^"]*" \/>/, '<meta name="description" />')
@@ -1265,7 +1265,7 @@ describe('Pages HTML', () => {
     const attendu = await normalise(reference);
     for (const lieu of autres) {
       assert.equal(await normalise(lieu), attendu,
-        `${lieu}/index.html diffère de ${reference}/index.html au-delà du titre et du <h1>`);
+        `lieux/${lieu}/index.html diffère de ${reference}/index.html au-delà du titre et du <h1>`);
     }
   });
 
@@ -1295,7 +1295,7 @@ describe('Pages HTML', () => {
   test('chaque page carte a une description de 150 à 160 caractères, propre à son lieu', async () => {
     const vues = new Set();
     for (const lieu of LIEUX) {
-      const html = await lire(`${lieu}/index.html`);
+      const html = await lire(`lieux/${lieu}/index.html`);
       const balise = /<meta name="description" content="([^"]*)" \/>/.exec(html);
       assert.ok(balise, `${lieu} : <meta name="description"> absente`);
       const description = decoderHtml(balise[1]);
@@ -1309,7 +1309,7 @@ describe('Pages HTML', () => {
   test('le <noscript> de chaque page carte liste les secteurs, autant que l\'accueil en annonce', async () => {
     const accueil = await lire('index.html');
     for (const lieu of LIEUX) {
-      const html = await lire(`${lieu}/index.html`);
+      const html = await lire(`lieux/${lieu}/index.html`);
       const bloc = /<main id="map"[^>]*>\s*<noscript>([\s\S]*?)<\/noscript>\s*<\/main>/.exec(html);
       assert.ok(bloc, `${lieu} : <noscript> absent de <main id="map">`);
       const repli = bloc[1];
@@ -1325,7 +1325,7 @@ describe('Pages HTML', () => {
       assert.equal([...repli.matchAll(/<h3>/g)].length, sites.size, `${lieu} : un <h3> par site attendu`);
 
       // Le chiffre « N secteurs » de l'accueil compte les mêmes falaises.
-      const chiffre = new RegExp(`<a href="${lieu}/">[\\s\\S]*?<span class="sortie-chiffres">(\\d+) secteurs`).exec(accueil);
+      const chiffre = new RegExp(`<a href="lieux/${lieu}/">[\\s\\S]*?<span class="sortie-chiffres">(\\d+) secteurs`).exec(accueil);
       assert.ok(chiffre, `${lieu} : décompte de secteurs introuvable sur l'accueil`);
       assert.equal(entrees.length, Number(chiffre[1]),
         `${lieu} : ${entrees.length} secteurs listés dans le repli, l'accueil en annonce ${chiffre[1]}`);
@@ -1334,8 +1334,8 @@ describe('Pages HTML', () => {
 
   test('chaque page carte charge la feuille de repli dans un <noscript> de l\'en-tête', async () => {
     for (const lieu of LIEUX) {
-      const entete = (await lire(`${lieu}/index.html`)).split('</head>')[0];
-      assert.match(entete, /<noscript>\s*<link rel="stylesheet" href="\.\.\/assets\/css\/noscript\.css" \/>\s*<\/noscript>/,
+      const entete = (await lire(`lieux/${lieu}/index.html`)).split('</head>')[0];
+      assert.match(entete, /<noscript>\s*<link rel="stylesheet" href="\.\.\/\.\.\/assets\/css\/noscript\.css" \/>\s*<\/noscript>/,
         `${lieu} : feuille de repli absente de l'en-tête, ou hors <noscript> (une balise <style> serait refusée par la CSP)`);
     }
   });
@@ -1362,7 +1362,7 @@ describe('Pages HTML', () => {
   // recopiant repartirait avec une carte vide, sans erreur visible.
   test('la CSP de chaque page carte n\'autorise aucun CDN et garde le worker de MapLibre en même origine', async () => {
     for (const lieu of LIEUX) {
-      const html = await lire(`${lieu}/index.html`);
+      const html = await lire(`lieux/${lieu}/index.html`);
       // On extrait la valeur de l'attribut content, PAS le HTML brut : le
       // commentaire qui précède la balise mentionne lui aussi « worker-src »,
       // et une recherche naïve tomberait dessus (erreur commise en écrivant ce
@@ -1414,9 +1414,9 @@ describe('Pages HTML', () => {
     }
     // Les pages chargent la copie locale.
     for (const lieu of LIEUX) {
-      const html = (await lire(`${lieu}/index.html`)).replace(/<!--[\s\S]*?-->/g, '');
-      assert.match(html, /rel="modulepreload" href="\.\.\/assets\/vendor\/maplibre\/maplibre-gl\.mjs"/, `${lieu} : préchargement local du module absent`);
-      assert.match(html, /rel="preload" as="style" href="\.\.\/assets\/vendor\/maplibre\/maplibre-gl\.css"/, `${lieu} : préchargement local de la feuille absent`);
+      const html = (await lire(`lieux/${lieu}/index.html`)).replace(/<!--[\s\S]*?-->/g, '');
+      assert.match(html, /rel="modulepreload" href="\.\.\/\.\.\/assets\/vendor\/maplibre\/maplibre-gl\.mjs"/, `${lieu} : préchargement local du module absent`);
+      assert.match(html, /rel="preload" as="style" href="\.\.\/\.\.\/assets\/vendor\/maplibre\/maplibre-gl\.css"/, `${lieu} : préchargement local de la feuille absent`);
       assert.doesNotMatch(html, /jsdelivr/, `${lieu} : référence encore jsDelivr`);
     }
   });
@@ -1493,7 +1493,7 @@ describe('Composants (Custom Elements)', () => {
     assert.match(await code('assets/js/demarrer-sortie.js'), /import\(\s*['"]\.\/poignee-fiche\.js['"]\s*\)/,
       'demarrer-sortie.js doit importer le composant par import() : un import statique ferait tomber la carte si le module manque');
     for (const lieu of LIEUX) {
-      assert.match(await lire(`${lieu}/index.html`), /rel="modulepreload" href="\.\.\/assets\/js\/poignee-fiche\.js"/,
+      assert.match(await lire(`lieux/${lieu}/index.html`), /rel="modulepreload" href="\.\.\/\.\.\/assets\/js\/poignee-fiche\.js"/,
         `${lieu} : préchargement de poignee-fiche.js absent`);
     }
   });
@@ -1511,7 +1511,7 @@ describe('Composants (Custom Elements)', () => {
     assert.match(await code('assets/js/demarrer-sortie.js'), /import\(\s*['"]\.\/bouton-gps\.js['"]\s*\)/,
       'demarrer-sortie.js doit importer le composant par import() : un import statique ferait tomber la carte si le module manque');
     for (const lieu of LIEUX) {
-      assert.match(await lire(`${lieu}/index.html`), /rel="modulepreload" href="\.\.\/assets\/js\/bouton-gps\.js"/,
+      assert.match(await lire(`lieux/${lieu}/index.html`), /rel="modulepreload" href="\.\.\/\.\.\/assets\/js\/bouton-gps\.js"/,
         `${lieu} : préchargement de bouton-gps.js absent`);
     }
   });
@@ -1658,15 +1658,29 @@ describe('Site construit (outils/construire-site.js)', () => {
       assert.equal(await existe(rel), false, `${rel} ne doit pas être publié`);
     }
     for (const rel of ['index.html', 'sw.js', 'manifest.webmanifest', '404.html', 'assets/style.css',
-      ...LIEUX.map((l) => `${l}/index.html`), ...LIEUX.map((l) => `${l}/data.geojson`)]) {
+      ...LIEUX.map((l) => `lieux/${l}/index.html`), ...LIEUX.map((l) => `lieux/${l}/data.geojson`)]) {
       assert.equal(await existe(rel), true, `${rel} doit être publié`);
+    }
+  });
+
+  // Anciennes adresses /<slug>/ : une page qui renvoie vers lieux/<slug>/ en gardant la
+  // requête (?falaise=...) et l'ancre, produite par la construction seulement.
+  test('les anciennes adresses des lieux renvoient vers lieux/<slug>/', async () => {
+    for (const lieu of LIEUX) {
+      const page = await readFile(join(dossier, lieu, 'index.html'), 'utf8');
+      assert.ok(page.includes(`url=/lieux/${lieu}/`), `${lieu}/index.html ne renvoie pas vers lieux/${lieu}/`);
+      assert.ok(page.includes('src="redirection.js"') && !/<script>/.test(page), `${lieu} : le script doit être externe (CSP)`);
+      const js = await readFile(join(dossier, lieu, 'redirection.js'), 'utf8');
+      assert.ok(js.includes(`'/lieux/${lieu}/'`) && js.includes('location.search') && js.includes('location.hash'),
+        `${lieu}/redirection.js ne garde pas la requête et l'ancre`);
+      assert.equal(await existe(`lieux/${lieu}/index.html`), true, `lieux/${lieu}/index.html doit être publié`);
     }
   });
 
   test('les données sont copiées à l\'octet près', async () => {
     for (const lieu of LIEUX) {
-      const [source, publie] = await Promise.all([lire(`${lieu}/data.geojson`), readFile(join(dossier, lieu, 'data.geojson'), 'utf8')]);
-      assert.equal(publie, source, `${lieu}/data.geojson a été modifié par la construction`);
+      const [source, publie] = await Promise.all([lire(`lieux/${lieu}/data.geojson`), readFile(join(dossier, 'lieux', lieu, 'data.geojson'), 'utf8')]);
+      assert.equal(publie, source, `lieux/${lieu}/data.geojson a été modifié par la construction`);
     }
   });
 
@@ -1745,7 +1759,7 @@ describe('Service worker : les lieux', () => {
     const manquants = [];
     for (const lieu of LIEUX) {
       for (const fichier of ['index.html', 'data.geojson']) {
-        if (!sw.includes(`'./${lieu}/${fichier}'`)) manquants.push(`${lieu}/${fichier}`);
+        if (!sw.includes(`'./lieux/${lieu}/${fichier}'`)) manquants.push(`${lieu}/${fichier}`);
       }
     }
     assert.deepEqual(manquants, [],
@@ -1755,7 +1769,7 @@ describe('Service worker : les lieux', () => {
 
   test('PRECACHE ne cite aucun lieu inexistant', async () => {
     const sw = await lire('sw.js');
-    const cites = [...sw.matchAll(/'\.\/([\w-]+)\/data\.geojson'/g)].map((m) => m[1]);
+    const cites = [...sw.matchAll(/'\.\/lieux\/([\w-]+)\/data\.geojson'/g)].map((m) => m[1]);
     const fantomes = cites.filter((l) => !LIEUX.includes(l));
     assert.deepEqual(fantomes, [],
       `PRECACHE cite des lieux absents du dépôt : ${fantomes.join(', ')} — ` +
@@ -1764,7 +1778,7 @@ describe('Service worker : les lieux', () => {
 
   test('chaque lieu est atteignable depuis l\'accueil', async () => {
     const html = await lire('index.html');
-    const orphelins = LIEUX.filter((l) => !html.includes(`href="${l}/"`));
+    const orphelins = LIEUX.filter((l) => !html.includes(`href="lieux/${l}/"`));
     assert.deepEqual(orphelins, [],
       `Lieux publiés mais absents de la liste de l'accueil : ${orphelins.join(', ')} — ` +
       'personne ne peut y arriver autrement qu\'en devinant l\'URL.');
@@ -1801,7 +1815,7 @@ describe('Slugs des falaises', () => {
 
   for (const lieu of LIEUX) {
     test(`${lieu} : slugs uniques, non vides et bien formés`, async () => {
-      const geo = JSON.parse(await lire(`${lieu}/data.geojson`));
+      const geo = JSON.parse(await lire(`lieux/${lieu}/data.geojson`));
       const falaises = geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
       const slugs = slugsFalaises(falaises);
       assert.equal(slugs.length, falaises.length);
@@ -1824,7 +1838,7 @@ describe('Pré-téléchargement : estimation de taille', () => {
   };
   for (const [lieu, reel] of Object.entries(MESURE_MO)) {
     test(`${lieu} : l'estimation reste proche de la taille réelle (${reel} Mo), par excès`, async () => {
-      const points = JSON.parse(await lire(`${lieu}/data.geojson`)).features.map((f) => f.geometry.coordinates);
+      const points = JSON.parse(await lire(`lieux/${lieu}/data.geojson`)).features.map((f) => f.geometry.coordinates);
       const estime = octetsEstimes(tuilesPourPoints(points)) / 1024 / 1024;
       assert.ok(estime >= reel * 0.9 && estime <= reel * 3,
         `${lieu} : ${estime.toFixed(1)} Mo estimés pour ${reel} Mo mesurés (attendu entre 0,9 et 3 fois)`);
@@ -1832,7 +1846,7 @@ describe('Pré-téléchargement : estimation de taille', () => {
   }
 
   test('la liste des tuiles commence à z7 et s\'arrête à z14', async () => {
-    const points = JSON.parse(await lire('vallee-drome-diois/data.geojson')).features.map((f) => f.geometry.coordinates);
+    const points = JSON.parse(await lire('lieux/vallee-drome-diois/data.geojson')).features.map((f) => f.geometry.coordinates);
     const zooms = new Set([...tuilesPourPoints(points)].map((t) => Number(t.split('/')[0])));
     assert.deepEqual([...zooms].sort((a, b) => a - b), [7, 8, 9, 10, 11, 12, 13, 14]);
   });

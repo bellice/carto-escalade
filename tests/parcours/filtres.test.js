@@ -39,7 +39,7 @@ describe('Filtre « depuis le gîte »', () => {
       const { contexte, page } = await nouveauContexte(navigateur);
       try {
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
 
         const r = await page.evaluate(async () => {
@@ -201,7 +201,7 @@ describe('Filtre par fourchette de cotation', () => {
   });
 
   test('la taille des cercles compte les voies de la fourchette, type de voie compris', { timeout: 90000 }, async () => {
-    const geo = await (await fetch(`${serveur.base}/vallee-drome-diois/data.geojson`)).json();
+    const geo = await (await fetch(`${serveur.base}/lieux/vallee-drome-diois/data.geojson`)).json();
     const secteurs = geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
     const parCle = (p) => (p.secteur && p.secteur !== p.nom ? `${p.nom}::${p.secteur}` : p.nom);
     // Grandes voies cotées 6a à 6b, tous styles : somme écrite à la main, sans
@@ -254,7 +254,7 @@ describe('Filtre « Pratique »', () => {
   const STYLES_DONNEES = { sportive: 'nb_voie_sportive', trad: 'nb_voie_trad', artificielle: 'nb_voie_artificielle' };
 
   async function secteursDuLieu(lieu) {
-    const geo = await (await fetch(`${serveur.base}/${lieu}/data.geojson`)).json();
+    const geo = await (await fetch(`${serveur.base}/lieux/${lieu}/data.geojson`)).json();
     return geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
   }
   const attendus = (secteurs, pratique) => secteurs
@@ -282,7 +282,7 @@ describe('Filtre « Pratique »', () => {
       try {
         const secteurs = await secteursDuLieu(lieu);
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
 
         const presents = Object.keys(STYLES_DONNEES).filter((s) => secteurs.some((p) => p[STYLES_DONNEES[s]] > 0));
@@ -500,7 +500,7 @@ describe('Filtre « Type de voie »', () => {
   }));
 
   test('un type restreint, un autre le remplace, Tous rend tout', { timeout: 90000 }, async () => {
-    const geo = await (await fetch(`${serveur.base}/vallee-drome-diois/data.geojson`)).json();
+    const geo = await (await fetch(`${serveur.base}/lieux/vallee-drome-diois/data.geojson`)).json();
     const secteurs = geo.features.map((f) => f.properties).filter((p) => p.categorie === 'falaise');
     // Toutes pratiques confondues (nb_par_type), pas seulement les sportives.
     const duType = (p, type) => Object.values(p.nb_par_type || {}).some((t) => t[type] > 0);
@@ -569,7 +569,7 @@ describe('Bouton Épurer', () => {
       const { contexte, page } = await nouveauContexte(navigateur);
       try {
         await exposerCarte(page);
-        await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
 
         // Les boutons Couenne/Grande voie se retirent tout seuls quand

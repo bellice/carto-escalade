@@ -26,7 +26,7 @@ async function modeleDeBuild(page) {
 // Points (falaises, parkings, gîte) d'un lieu, lus dans son data.geojson.
 async function pointsDuLieu(lieu) {
   const { readFile } = await import('node:fs/promises');
-  const geo = JSON.parse(await readFile(new URL(`../../${lieu}/data.geojson`, import.meta.url), 'utf8'));
+  const geo = JSON.parse(await readFile(new URL(`../../lieux/${lieu}/data.geojson`, import.meta.url), 'utf8'));
   return geo.features.map((f) => f.geometry.coordinates);
 }
 
@@ -51,7 +51,7 @@ async function remplirCacheTuiles(page, urls) {
   }, urls);
 }
 
-const LIEU_REFERENCE = CHEMIN_SORTIE.split('/')[1];
+const LIEU_REFERENCE = CHEMIN_SORTIE.split('/')[2];
 
 // Même forme de modèle, autre build : ses tuiles ne sont plus servies.
 const autreBuild = (modele) => modele.replace(/\d{8}_\d{6}_\w+/, '19990101_000000_pt');
@@ -522,7 +522,7 @@ describe('Zone du pré-téléchargement', () => {
     test(`${lieu} : « Préparer » ne demande que des tuiles à une tuile d'un point du lieu`,
       { timeout: 120000 }, async () => {
         const { readFile } = await import('node:fs/promises');
-        const geo = JSON.parse(await readFile(new URL(`../../${lieu}/data.geojson`, import.meta.url), 'utf8'));
+        const geo = JSON.parse(await readFile(new URL(`../../lieux/${lieu}/data.geojson`, import.meta.url), 'utf8'));
         const points = geo.features.map((f) => f.geometry.coordinates);
 
         const { contexte, page } = await nouveauContexte(navigateur, { serviceWorkers: 'block' });
@@ -548,7 +548,7 @@ describe('Zone du pré-téléchargement', () => {
             return route.fulfill({ status: 200, body: 'x' });
           });
           await exposerCarte(page);
-          await page.goto(`${serveur.base}/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
+          await page.goto(`${serveur.base}/lieux/${lieu}/index.html`, { waitUntil: 'domcontentloaded' });
           await attendreCarte(page);
           await page.waitForSelector('.btn-preparer');
           await page.evaluate(() => window.__donnerControle());
