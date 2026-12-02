@@ -287,8 +287,10 @@ a:visited { color: var(--forest); }
 
 /* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Phrase
    sobre en --muted et bouton image servi par le site (aucun script ni image
-   tierce : la CSP les refuserait). Une rangée texte + bouton qui occupe la
-   largeur du conteneur, et passe en colonne quand elle est trop étroite. Le
+   tierce : la CSP les refuserait). Une rangée texte + bouton, groupés à
+   gauche (le texte plafonné à 36em, environ 75 signes : au-delà il se lit mal,
+   et le bouton à l'autre bout de la page se détache du texte). Passe en colonne
+   quand la place manque. Le
    lien fait 44px de haut au doigt. Aucune promesse de
    redistribution : voir redaction.html. */
 .soutien {
@@ -301,8 +303,9 @@ a:visited { color: var(--forest); }
   color: var(--muted);
 }
 .soutien p {
-  flex: 1 1 20em;
+  flex: 0 1 36em;
   margin: 0;
+  text-wrap: balance;
 }
 .soutien a {
   flex: none;
