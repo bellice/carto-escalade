@@ -53,6 +53,12 @@ export function construireCoucheFalaises() {
     promoteId: 'cle',
     data: { type: 'FeatureCollection', features: [] },
   });
+  // Le contour sombre (--ink) donne à chaque cercle une frontière à plus de 3:1
+  // contre le fond de carte, ce que l'ocre du mode « Couenne » n'atteint pas
+  // seul (2,88:1 sur la terre). L'ancien halo blanc faisait 1,11:1. Il suit
+  // l'opacité du remplissage : un secteur écarté par un filtre garde un anneau
+  // à 25 % comme son disque, sans quoi l'anneau l'afficherait plus que les autres.
+  const opacite = ['case', ['boolean', ['feature-state', 'estompe'], false], 0.25, 1];
   etat.map.addLayer({
     id: 'falaises',
     type: 'circle',
@@ -60,13 +66,20 @@ export function construireCoucheFalaises() {
     paint: {
       'circle-radius': ['step', ['zoom'], 3.5, ZOOM_SIMPLIFICATION, ['get', 'r']],
       'circle-color': expressionCouleurCercles(),
-      'circle-stroke-width': ['step', ['zoom'], 1, ZOOM_SIMPLIFICATION, 2],
-      'circle-stroke-color': '#ffffff',
-      'circle-opacity': ['case', ['boolean', ['feature-state', 'estompe'], false], 0.25, 1],
+      'circle-stroke-width': ['step', ['zoom'], 1, ZOOM_SIMPLIFICATION, 1.5],
+      'circle-stroke-color': couleurContourCercles(),
+      'circle-opacity': opacite,
+      'circle-stroke-opacity': opacite,
     },
   });
   etat.map.on('mouseenter', 'falaises', () => { etat.map.getCanvas().style.cursor = 'pointer'; });
   etat.map.on('mouseleave', 'falaises', () => { etat.map.getCanvas().style.cursor = ''; });
+}
+
+// Valeur calculée de --ink : MapLibre ne résout pas var() dans son style, même
+// mécanisme que couleurFalaisePourMode (symboles.js).
+function couleurContourCercles() {
+  return getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || 'black';
 }
 
 // Couleur de la couche "falaises" : COULEUR_ELOIGNE (vue lointaine) OU

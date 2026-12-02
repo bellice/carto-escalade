@@ -750,6 +750,31 @@ describe('Accessibilité : jetons de couleur', () => {
       'Ces deux seuils se contredisent : ne pas assombrir --couenne davantage.');
   });
 
+  // Le fond de carte est posé par OpenFreeMap (style « positron »). Ses couleurs
+  // sont recopiées ici, relevées dans le JSON du style : terre (background),
+  // eau (water), parc (park), bois (landcover_wood). Un changement de fond de
+  // carte doit revoir cette liste.
+  const FONDS_DE_CARTE = { terre: '#f2f3f0', eau: '#c2c8ca', parc: '#e6e9e5', bois: '#dcdfdc' };
+
+  // L'ocre du mode « Couenne » fait 2,88:1 sur la terre : sous le seuil de 3:1
+  // pour un élément graphique porteur d'information. Assombrir --couenne ne
+  // marche pas (voir le test précédent : la fenêtre avec --gv est vide). Le
+  // contour sombre des cercles porte la frontière, à condition qu'il tienne
+  // 3:1 contre chaque fond.
+  test('le contour des cercles de la carte tient 3:1 contre les fonds de carte', async () => {
+    const t = await jetons();
+    const source = await lire('assets/js/couche-falaises.js');
+    assert.ok(/'circle-stroke-color':\s*couleurContourCercles\(\)/.test(source),
+      'circle-stroke-color doit venir de couleurContourCercles(), pas d\'un littéral');
+    assert.ok(/getPropertyValue\('--ink'\)/.test(source),
+      'le contour des cercles doit lire --ink');
+    for (const [fond, couleur] of Object.entries(FONDS_DE_CARTE)) {
+      const ratio = contraste(t.ink, couleur);
+      assert.ok(ratio >= 3,
+        `contour --ink (${t.ink}) sur le fond « ${fond} » (${couleur}) : ${ratio.toFixed(2)}:1, seuil 3:1`);
+    }
+  });
+
   // Les modes du sélecteur ne s'affichent jamais ensemble, mais on doit voir
   // que la carte a changé en basculant de l'un à l'autre. --cotation valait
   // d'abord --forest : 1.04:1 face à --gv, soit une luminance identique au
