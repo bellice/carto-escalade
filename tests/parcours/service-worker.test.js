@@ -183,6 +183,43 @@ describe('Mise à jour', () => {
       });
   }
 
+  // GitHub Pages fabrique l'ETag avec la date de dépôt du fichier : chaque
+  // déploiement change l'ETag de TOUS les fichiers, modifiés ou non. Le bandeau
+  // revenait alors à chaque fichier touché pour la première fois depuis le
+  // déploiement (fiche, détail des voies), plusieurs fois de suite. Seul un
+  // contenu réellement différent doit le faire apparaître.
+  for (const nom of Object.keys(MOTEURS)) {
+    test(`${nom} : un redéploiement au contenu identique ne fait pas apparaître le bandeau`,
+      { timeout: 150000 }, async (t) => {
+        if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
+        const surcharges = new Map();
+        const serveur = await demarrerServeur({ surcharges, etagsParDeploiement: true });
+        const { contexte, page } = await nouveauContexte(navigateurs[nom], { serviceWorkers: 'allow' });
+        try {
+          await premiereVisite(page, serveur);
+
+          // Redéploiement : tous les ETag changent, aucun contenu. La page
+          // demande des fichiers du site : le worker les revalide.
+          serveur.redeployer();
+          await page.evaluate(() => Promise.all(
+            ['assets/js/utils.js', 'assets/js/popups.js', 'assets/css/fiche.css', 'vallee-drome-diois/data.geojson']
+              .map((u) => fetch(`${location.origin}/${u}`).then((r) => r.text()))));
+          await page.waitForTimeout(2500);
+          assert.equal(await bandeau(page), null, 'Aucun bandeau quand seuls les ETag ont changé');
+
+          // Un contenu réellement différent le fait apparaître.
+          surcharges.set('/assets/js/utils.js', `${await readFile(UTILS_DEPOT, 'utf8')}
+// version 2
+`);
+          await page.evaluate(() => fetch(`${location.origin}/assets/js/utils.js`).then((r) => r.text()));
+          await page.waitForSelector('.bandeau-maj', { timeout: 8000 });
+        } finally {
+          await contexte.close();
+          await serveur.arreter();
+        }
+      });
+  }
+
   // sw.js lui-même change : updatefound, puis controllerchange quand le nouveau
   // worker (skipWaiting + claim) prend la main.
   test('un nouveau sw.js fait apparaître le bandeau (updatefound, controllerchange)',

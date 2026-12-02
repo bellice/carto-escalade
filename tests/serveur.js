@@ -40,7 +40,11 @@ const TYPES = {
 // surcharges : Map « chemin d'URL -> contenu » qui remplace le fichier du dépôt
 // pour la durée du test. Sert à simuler un déploiement (fichier modifié entre
 // deux visites) ou un sw.js défectueux, sans toucher au dépôt.
-export function demarrerServeur({ surcharges = new Map() } = {}) {
+// etagsParDeploiement : reproduit l'ETag de GitHub Pages, « "<date de dépôt>-<taille>" »
+// (exemple relevé : "6b101009-3265"). Il ne dépend pas du contenu : redeployer()
+// change l'ETag de TOUS les fichiers, modifiés ou non.
+export function demarrerServeur({ surcharges = new Map(), etagsParDeploiement = false } = {}) {
+  let deploiement = 1;
   const serveur = createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
@@ -61,7 +65,9 @@ export function demarrerServeur({ surcharges = new Map() } = {}) {
         'content-type': TYPES[extname(absolu).toLowerCase()] || 'application/octet-stream',
         // GitHub Pages envoie un ETag : le service worker s'en sert pour
         // savoir qu'une ressource a changé (voir aChange dans sw.js).
-        etag: `"${createHash('sha1').update(contenu).digest('hex')}"`,
+        etag: etagsParDeploiement
+          ? `"${deploiement.toString(16)}-${contenu.length.toString(16)}"`
+          : `"${createHash('sha1').update(contenu).digest('hex')}"`,
         // Sans cela, le cache HTTP du navigateur peut masquer une
         // modification entre deux assertions du même test.
         'cache-control': 'no-store',
@@ -78,6 +84,7 @@ export function demarrerServeur({ surcharges = new Map() } = {}) {
       resoudre({
         base: `http://127.0.0.1:${port}`,
         arreter: () => new Promise((fini) => serveur.close(fini)),
+        redeployer: () => { deploiement += 1; },
       });
     });
   });

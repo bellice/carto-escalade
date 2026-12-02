@@ -195,12 +195,26 @@ function mettreEnCache(request, response) {
 // La réponse revalidée diffère-t-elle de celle qu'on a en cache ? ETag, à
 // défaut Last-Modified. Sans l'un ni l'autre des deux côtés on ne peut pas le
 // savoir : on ne dit rien plutôt que d'alerter à tort.
-function aChange(enCache, reponse) {
+// Des en-têtes différents ne suffisent pas : GitHub Pages construit son ETag
+// avec la date de dépôt du fichier (« "6b101009-3265" ») et la refait à chaque
+// déploiement pour TOUS les fichiers, modifiés ou non. Chaque fichier touché
+// pour la première fois depuis un déploiement (une fiche, un détail de voies)
+// refaisait donc apparaître le bandeau, déploiement après déploiement. Quand
+// les en-têtes diffèrent, on compare le contenu. Les deux réponses doivent être
+// des copies que personne d'autre ne lit.
+async function aChange(enCache, reponse) {
+  let entetesDifferent = false;
   for (const entete of ['etag', 'last-modified']) {
     const avant = enCache.headers.get(entete);
     const apres = reponse.headers.get(entete);
-    if (avant && apres) return avant !== apres;
+    if (avant && apres) { entetesDifferent = avant !== apres; break; }
   }
+  if (!entetesDifferent) return false;
+  const [avant, apres] = await Promise.all([enCache.arrayBuffer(), reponse.arrayBuffer()]);
+  if (avant.byteLength !== apres.byteLength) return true;
+  const a = new Uint8Array(avant);
+  const b = new Uint8Array(apres);
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return true;
   return false;
 }
 
@@ -230,11 +244,17 @@ function repondreEnRevalidant(event, signaler = false) {
   // reseau, ce qui annulerait le rafraichissement voulu ici.
   const enCache = caches.match(event.request);
   const rafraichir = fetch(event.request, { cache: 'no-cache' })
-    .then((reponse) => enCache.then((ancienne) => mettreEnCache(event.request, reponse).then(() => {
-      if (signaler && ancienne && reponse.ok && aChange(ancienne, reponse)) {
-        return prevenirPages(event.request.url);
-      }
-    })).then(() => reponse))
+    .then((reponse) => {
+      // Copies à part pour la comparaison : l'entrée de `enCache` part vers la
+      // page, qui en entame la lecture, et `reponse` aussi.
+      const ancienne = signaler ? caches.match(event.request) : null;
+      const copie = signaler ? reponse.clone() : null;
+      return Promise.resolve(ancienne)
+        .then((entree) => mettreEnCache(event.request, reponse)
+          .then(() => (entree && reponse.ok ? aChange(entree, copie).catch(() => false) : false)))
+        .then((change) => (change ? prevenirPages(event.request.url) : undefined))
+        .then(() => reponse);
+    })
     .catch(() => null);
   event.waitUntil(rafraichir);
   event.respondWith(enCache.then((ancienne) => ancienne || rafraichir));
