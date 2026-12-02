@@ -36,8 +36,12 @@ export function appliquerSimplificationZoom() {
 // confondues : "épurée" prime sur le zoom (un choix explicite, avec un
 // message qui ne dit pas "zoomez" — dézoomer n'y changerait rien).
 export function rafraichirLegendeFalaises() {
-  const { max, median, remplissage } = infosLegendePourMode(etat.modeFigureActuel, etat.entries, etat.filtres.pratique);
   const raisonSansTaille = etat.epureeActuelle ? 'epuree' : etat.modeSimplifieActuel ? 'zoom' : null;
+  // Les deux vues sans taille sont aussi celles où la couche impose la couleur
+  // de base (voir expressionCouleurCercles) : la pastille la suit.
+  const { max, median, remplissage } = infosLegendePourMode(
+    etat.modeFigureActuel, etat.entries, etat.filtres.pratique, raisonSansTaille !== null,
+  );
   construireLegendeFalaises(max, median, remplissage, raisonSansTaille, etat.maxima.total);
 }
 

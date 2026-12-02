@@ -44,17 +44,24 @@ function calculerRayon(valeur, max) {
 // réel sans gagner grand-chose en retour. Les deux modes "Couenne" et
 // "Grande voie" (déjà ci-dessous, cercles pleins sans ambiguïté) couvrent
 // déjà le besoin séparément.
+const REMPLISSAGE_VUE_REDUITE = 'var(--clay)';
+
 function remplissagePourMode(mode) {
   if (mode === 'couenne') return 'var(--couenne)';
   if (mode === 'gv') return 'var(--gv)';
-  return 'var(--clay)';
+  return REMPLISSAGE_VUE_REDUITE;
 }
 
 // Quelle grandeur (max + médiane) affiche la mini-légende selon le type de voie
 // ET la pratique sélectionnés (voir valeurSelection, donnees.js). La couleur
 // ne suit que le type : la pratique change la taille, pas la teinte.
-export function infosLegendePourMode(mode, entries, pratique = 'tous') {
-  return { ...statsSelection(entries, mode, pratique), remplissage: remplissagePourMode(mode) };
+// vueReduite : vue d'ensemble ou bouton « Épurer ». Les cercles y prennent tous
+// la couleur de base, quel que soit le mode (voir expressionCouleurCercles,
+// couche-falaises.js, qui lit la même --clay) : la pastille de la légende doit
+// montrer cette couleur-là, pas celle que le mode prendrait en vue rapprochée.
+export function infosLegendePourMode(mode, entries, pratique = 'tous', vueReduite = false) {
+  const remplissage = vueReduite ? REMPLISSAGE_VUE_REDUITE : remplissagePourMode(mode);
+  return { ...statsSelection(entries, mode, pratique), remplissage };
 }
 
 // Redessine une falaise selon le mode "Type de voie" choisi.

@@ -626,3 +626,84 @@ describe('Bouton Épurer', () => {
     });
   }
 });
+
+// La pastille « Secteurs » de la légende doit montrer la couleur que la carte
+// affiche réellement. Hors vue rapprochée (vue d'ensemble ou bouton « Épurer »),
+// la couche impose la couleur de base à tous les cercles : la pastille la suit,
+// sans quoi elle restait ocre en mode « Couenne » face à des points clay.
+// Code partagé par tous les lieux (symboles.js, couche-falaises.js) : la Drôme suffit.
+describe('Légende : pastille « Secteurs »', () => {
+  const ZOOM_PROCHE = 15;
+  const ZOOM_ELOIGNE = 8.5;
+
+  // Couleur de la pastille, et couleur que la couche peint au zoom courant (le
+  // style est ['step', ['zoom'], vue éloignée, seuil, couleur du mode]).
+  async function lireCouleurs(page) {
+    return page.evaluate(() => {
+      const enRvb = (c) => {
+        const el = document.createElement('span');
+        el.style.color = c;
+        document.body.appendChild(el);
+        const rvb = getComputedStyle(el).color;
+        el.remove();
+        return rvb;
+      };
+      const carte = window.__carteTest;
+      const expr = carte.getPaintProperty('falaises', 'circle-color');
+      const peinte = carte.getZoom() < expr[3] ? expr[2] : expr[4];
+      const pastille = document.querySelector('#cle-falaises-zone .dot');
+      return { pastille: getComputedStyle(pastille).backgroundColor, carte: enRvb(peinte) };
+    });
+  }
+
+  test('suit la couleur peinte : celle du mode de près, la couleur de base sinon', { timeout: 120000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur);
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+      const aller = async (zoom) => {
+        await page.evaluate(([co, z]) => window.__carteTest.jumpTo({ center: co, zoom: z }), [REPERES.laTour.coord, zoom]);
+        await page.waitForTimeout(900);
+      };
+      const choisir = async (mode) => {
+        await page.evaluate((m) => document.querySelector(`#legende-type-voie [data-type-voie="${m}"]`).click(), mode);
+        await page.waitForTimeout(700);
+      };
+
+      // De près : la pastille change avec le mode, trois couleurs distinctes,
+      // chacune égale à celle de la couche.
+      await aller(ZOOM_PROCHE);
+      const deProche = {};
+      for (const mode of ['aucun', 'couenne', 'gv']) {
+        await choisir(mode);
+        const c = await lireCouleurs(page);
+        assert.equal(c.pastille, c.carte, `${mode}, de près : la pastille (${c.pastille}) diffère de la couche (${c.carte})`);
+        deProche[mode] = c.pastille;
+      }
+      assert.equal(new Set(Object.values(deProche)).size, 3,
+        `les trois modes doivent donner trois pastilles distinctes (${JSON.stringify(deProche)})`);
+
+      // En vue d'ensemble, mode « Couenne » : les cercles sont de base, la pastille aussi.
+      await choisir('couenne');
+      await aller(ZOOM_ELOIGNE);
+      const loin = await lireCouleurs(page);
+      assert.equal(loin.pastille, loin.carte, `vue d'ensemble : la pastille (${loin.pastille}) diffère de la couche (${loin.carte})`);
+      assert.equal(loin.pastille, deProche.aucun, 'vue d\'ensemble : la pastille doit être la couleur de base, pas l\'ocre');
+
+      // De près à nouveau : l'ocre revient, puis « Épurer » ramène la couleur de base.
+      await aller(ZOOM_PROCHE);
+      assert.equal((await lireCouleurs(page)).pastille, deProche.couenne, 'retour de près : l\'ocre revient');
+      await page.click('.btn-epuree');
+      await page.waitForTimeout(700);
+      const epuree = await lireCouleurs(page);
+      assert.equal(epuree.pastille, epuree.carte, `vue épurée : la pastille (${epuree.pastille}) diffère de la couche (${epuree.carte})`);
+      assert.equal(epuree.pastille, deProche.aucun, 'vue épurée : la pastille doit être la couleur de base');
+      await page.click('.btn-epuree');
+      await page.waitForTimeout(700);
+      assert.equal((await lireCouleurs(page)).pastille, deProche.couenne, 'fin de la vue épurée : l\'ocre revient');
+    } finally {
+      await contexte.close();
+    }
+  });
+});
