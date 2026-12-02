@@ -522,7 +522,10 @@
   align-items: center;
   justify-content: center;
   padding: 3px 10px;
-  border: 1px solid var(--stone-dark);
+  /* --muted : 6,19:1 sur --paper. Avec --stone-dark la bordure tombait à 1,36:1
+     et la case non cochée se fondait dans le panneau. Même bordure que
+     .legende-toggle. */
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   font-family: var(--font-mono);
   font-size: var(--fs-sm);

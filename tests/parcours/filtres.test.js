@@ -707,3 +707,60 @@ describe('Légende : pastille « Secteurs »', () => {
     }
   });
 });
+
+// Les cases de filtre (Type de voie, Style d'escalade, Ensoleillement) doivent
+// se lire cochées comme non cochées : non cochée, seule la bordure les détache
+// du panneau (3:1 exigé, WCAG 1.4.11) ; cochée, le fond plein porte l'état et
+// son texte doit rester lisible (AA). Mesuré sur les styles réellement calculés.
+describe('Cases de filtre : lisibilité', () => {
+  test('cochée et non cochée, la case reste lisible', { timeout: 90000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur);
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+
+      const mesure = await page.evaluate(() => {
+        const rvb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+        const lum = (c) => {
+          const [r, g, b] = rvb(c).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        // Fond réel : premier ancêtre au fond opaque (sur bureau, .legende-contenu
+        // est transparent et c'est le panneau qui porte le fond).
+        const fondDe = (el) => {
+          for (let n = el; n; n = n.parentElement) {
+            const c = getComputedStyle(n).backgroundColor;
+            if (!/rgba\(.*,\s*0\)$/.test(c) && c !== 'transparent') return c;
+          }
+          return 'rgb(255, 255, 255)';
+        };
+
+        const cases = Array.from(document.querySelectorAll('.case-ensoleillement'));
+        const nonCochee = cases.find((c) => !c.querySelector('input').checked);
+        const cochee = cases.find((c) => c.querySelector('input').checked);
+        const s = (el) => getComputedStyle(el);
+        const fond = fondDe(nonCochee.parentElement);
+        return {
+          nbCases: cases.length,
+          bordureNonCochee: ratio(s(nonCochee).borderTopColor, fond),
+          texteNonCochee: ratio(s(nonCochee).color, fond),
+          texteCochee: ratio(s(cochee).color, s(cochee).backgroundColor),
+          fondCochee: ratio(s(cochee).backgroundColor, fond),
+        };
+      });
+      assert.ok(mesure.nbCases > 0, 'aucune case de filtre trouvée');
+      assert.ok(mesure.bordureNonCochee >= 3,
+        `bordure d'une case non cochée : ${mesure.bordureNonCochee.toFixed(2)}:1 sur le panneau, seuil 3:1`);
+      assert.ok(mesure.texteNonCochee >= 4.5,
+        `texte d'une case non cochée : ${mesure.texteNonCochee.toFixed(2)}:1, seuil AA 4,5:1`);
+      assert.ok(mesure.texteCochee >= 4.5,
+        `texte d'une case cochée : ${mesure.texteCochee.toFixed(2)}:1, seuil AA 4,5:1`);
+      assert.ok(mesure.fondCochee >= 3,
+        `fond d'une case cochée : ${mesure.fondCochee.toFixed(2)}:1 sur le panneau, seuil 3:1`);
+    } finally {
+      await contexte.close();
+    }
+  });
+});

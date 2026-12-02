@@ -792,6 +792,20 @@ describe('Accessibilité : jetons de couleur', () => {
       `--cotation sur --paper : ${surFond.toFixed(2)}:1, seuil 3:1 (WCAG 1.4.11)`);
   });
 
+  // Une case de filtre non cochée n'a que sa bordure pour se détacher du
+  // panneau : avec --stone-dark elle valait 1,36:1 sur --paper.
+  test('la bordure des cases de filtre tient 3:1 sur le panneau', async () => {
+    const t = await jetons();
+    const css = await lire('assets/css/legende-filtres.css');
+    const regle = /\n\.case-ensoleillement\s*\{([^}]*)\}/.exec(css);
+    assert.ok(regle, 'règle .case-ensoleillement introuvable');
+    const bordure = /border:\s*1px solid var\(--([\w-]+)\)/.exec(regle[1]);
+    assert.ok(bordure, 'la règle .case-ensoleillement doit poser une bordure par un jeton');
+    const ratio = contraste(t[bordure[1]], t.paper);
+    assert.ok(ratio >= 3,
+      `bordure --${bordure[1]} sur --paper : ${ratio.toFixed(2)}:1, seuil 3:1 (WCAG 1.4.11)`);
+  });
+
   test('les couleurs de texte atteignent AA sur leurs fonds', async () => {
     const t = await jetons();
     const paires = [
