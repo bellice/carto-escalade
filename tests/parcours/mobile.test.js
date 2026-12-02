@@ -549,8 +549,8 @@ describe('Fiche mobile : tap sur un secteur voisin', () => {
   });
 });
 
-// Lien de soutien Ko-fi au pied des pages de prose : le lien s'affiche en bouton,
-// fait 44 px de haut au doigt, et le clic ouvre ko-fi.com
+// Lien de soutien Ko-fi au pied des pages de prose : le bouton s'affiche (image
+// servie par le site), fait 44 px de haut au doigt, et le clic ouvre ko-fi.com
 // dans un nouvel onglet sans lien vers la page d'origine (noopener). La requête
 // vers ko-fi.com est interceptée : le test ne sort pas du site.
 describe('Pied de page : lien Ko-fi', () => {
@@ -564,9 +564,12 @@ describe('Pied de page : lien Ko-fi', () => {
         const lien = page.locator('.soutien a');
         await lien.scrollIntoViewIfNeeded();
         const m = await page.evaluate(() => {
+          const img = document.querySelector('.soutien img');
           const b = document.querySelector('.soutien a').getBoundingClientRect();
-          return { w: b.width, h: b.height, debord: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+          return { charge: img.complete && img.naturalWidth > 0, alt: img.alt, w: b.width, h: b.height, debord: document.documentElement.scrollWidth > document.documentElement.clientWidth };
         });
+        assert.equal(m.charge, true, `${chemin} : image du bouton non chargée`);
+        assert.ok(m.alt.length > 0, 'alt manquant');
         assert.ok(m.h >= 44 && m.w >= 44, `${chemin} : cible ${m.w}x${m.h}, attendu au moins 44 px`);
         assert.equal(m.debord, false, `${chemin} : débordement horizontal`);
 

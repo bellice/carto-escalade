@@ -285,34 +285,39 @@ a:visited { color: var(--forest); }
   text-wrap: balance;
 }
 
-/* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Une
-   phrase sobre en --muted et un lien en bouton contour, dans la voix du site
-   (français, sans pictogramme ni image tierce : la CSP les refuserait). 44px
-   de haut au doigt. Aucune promesse de redistribution : voir redaction.html. */
+/* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Phrase
+   sobre en --muted et bouton image servi par le site (aucun script ni image
+   tierce : la CSP les refuserait). Une rangée texte + bouton qui occupe la
+   largeur du conteneur, et passe en colonne quand elle est trop étroite. Le
+   lien fait 44px de haut au doigt. Aucune promesse de
+   redistribution : voir redaction.html. */
 .soutien {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 32px;
   margin: 40px 0 0;
-  max-width: 34em;
   font-size: var(--fs-sm);
   color: var(--muted);
 }
 .soutien p {
-  margin: 0 0 12px;
+  flex: 1 1 20em;
+  margin: 0;
 }
 .soutien a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1.5px solid var(--forest);
-  border-radius: 8px;
-  color: var(--forest);
-  font-weight: 600;
-  text-decoration: none;
+  flex: none;
+  display: inline-block;
+  line-height: 0;
 }
-@media (hover: hover) {
-  .soutien a:hover {
-    background: var(--forest);
-    color: var(--paper);
+.soutien img {
+  display: block;
+  height: 34px;
+  width: auto;
+}
+/* Au doigt, le lien garde 44px de haut par son padding : l'image reste petite. */
+@media (pointer: coarse) {
+  .soutien a {
+    padding: 5px 0;
   }
 }
 
