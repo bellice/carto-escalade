@@ -257,6 +257,35 @@
   discrète.
 </p>
 
+<h2>Soutien</h2>
+
+<h3>La phrase au pied de l'accueil, des sources et des mentions légales</h3>
+<p class="decision">
+  La phrase reconnaît d'abord les topos (<span class="valeur">s'appuie sur des
+  topos papier</span>), invite à les acheter, puis dit que le site est gratuit
+  avant de parler de Ko-fi. Ordre voulu : le don ne vient qu'après les éditeurs.
+  <span class="valeur">m'offrir un café</span> reste une proposition faite par une
+  personne, sans objectif chiffré ni compteur.
+</p>
+<p class="decision">
+  Aucune promesse sur l'usage des dons : il n'y a pas d'accord avec les éditeurs,
+  et <span class="ecarte">« reversé aux éditeurs »</span> ou
+  <span class="ecarte">« pour les falaises »</span> sur un don serait une
+  promesse que rien ne tient. L'entretien des falaises n'est cité qu'à propos de
+  l'achat des topos, comme sur <code>sources.html</code>. Un test
+  (<code>statique.test.js</code>) refuse « redistribué » et « reversé » dans ce bloc.
+</p>
+<p class="decision">
+  <span class="valeur">tu</span> : la phrase est écrite au tutoiement, alors que
+  le reste du site vouvoie (« Préparez la carte tant que vous avez du réseau »).
+  À trancher : « que vous pouvez acheter… vous pouvez m'offrir un café » alignerait
+  la voix sur le reste du site.
+  Le bouton est l'image officielle de Ko-fi (en anglais, « Buy me a coffee »),
+  servie par le site : aucun script ni image tierce, la CSP des pages les refuserait.
+  C'est la seule image du site (voir « Pas d'icônes » dans <code>CLAUDE.md</code>).
+  Les pages carte n'ont pas de pied de page et ne portent pas ce bloc.
+</p>
+
 <footer>
   À compléter au fil des pages. Un choix sans alternative écartée ni risque
   de dérive n'a pas besoin d'entrée ici. Le critère de tri reste celui de

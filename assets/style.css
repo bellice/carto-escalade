@@ -272,6 +272,29 @@ a:visited { color: var(--forest); }
   text-wrap: balance;
 }
 
+/* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Une
+   phrase sobre en --muted et un bouton image servi par le site (aucun script ni
+   image tierce : la CSP les refuserait). Le lien fait 44px de haut, la hauteur
+   de l'image. Aucune promesse de redistribution : voir redaction.html. */
+.soutien {
+  margin: 40px 0 0;
+  max-width: 34em;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.soutien p {
+  margin: 0 0 12px;
+}
+.soutien a {
+  display: inline-block;
+  line-height: 0;
+}
+.soutien img {
+  display: block;
+  height: 44px;
+  width: auto;
+}
+
 /* Discret : obligation légale (mentions légales), pas une invitation à
    cliquer — ne doit pas concurrencer la liste des lieux ni la note ci-dessus. */
 .pied-de-page {

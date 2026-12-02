@@ -548,3 +548,38 @@ describe('Fiche mobile : tap sur un secteur voisin', () => {
     }
   });
 });
+
+// Lien de soutien Ko-fi au pied des pages de prose : le bouton s'affiche (image
+// servie par le site), fait 44 px de haut au doigt, et le clic ouvre ko-fi.com
+// dans un nouvel onglet sans lien vers la page d'origine (noopener). La requête
+// vers ko-fi.com est interceptée : le test ne sort pas du site.
+describe('Pied de page : lien Ko-fi', () => {
+  for (const chemin of ['/index.html', '/sources.html', '/mentions-legales.html']) {
+    test(`${chemin} : le bouton s'affiche et s'ouvre dans un nouvel onglet`, { timeout: 60000 }, async () => {
+      const { contexte, page } = await nouveauContexte(navigateur,
+        { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+      try {
+        await contexte.route('https://ko-fi.com/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'ko-fi' }));
+        await page.goto(serveur.base + chemin, { waitUntil: 'networkidle' });
+        const lien = page.locator('.soutien a');
+        await lien.scrollIntoViewIfNeeded();
+        const m = await page.evaluate(() => {
+          const img = document.querySelector('.soutien img');
+          const b = document.querySelector('.soutien a').getBoundingClientRect();
+          return { charge: img.complete && img.naturalWidth > 0, alt: img.alt, w: b.width, h: b.height, debord: document.documentElement.scrollWidth > document.documentElement.clientWidth };
+        });
+        assert.equal(m.charge, true, `${chemin} : image du bouton non chargée`);
+        assert.ok(m.alt.length > 0, 'alt manquant');
+        assert.ok(m.h >= 44 && m.w >= 44, `${chemin} : cible ${m.w}x${m.h}, attendu au moins 44 px`);
+        assert.equal(m.debord, false, `${chemin} : débordement horizontal`);
+
+        const [nouvelOnglet] = await Promise.all([contexte.waitForEvent('page'), lien.click()]);
+        await nouvelOnglet.waitForLoadState('domcontentloaded');
+        assert.equal(nouvelOnglet.url(), 'https://ko-fi.com/bellice');
+        assert.equal(await nouvelOnglet.evaluate(() => window.opener), null, 'window.opener doit être nul (noopener)');
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+});
