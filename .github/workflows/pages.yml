@@ -1,6 +1,10 @@
 # Déploiement GitHub Pages : tests statiques, construction de _site/ (commentaires
 # retirés, voir outils/construire-site.js), publication.
 #
+# Deux jobs : « construire » envoie l'archive, « deployer » la publie. Les séparer
+# laisse à GitHub le temps de lister l'archive avant que deploy-pages la cherche ;
+# dans un seul job, il répondait parfois « Found 0 artifact(s) » juste après l'envoi.
+#
 # Réglage à faire une fois : Paramètres du dépôt, Pages, Source : « GitHub Actions ».
 name: Pages
 
@@ -19,11 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deployer:
+  construire:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -37,5 +38,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deployer:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
       - id: deploiement
         uses: actions/deploy-pages@v5
