@@ -85,17 +85,21 @@
     color: var(--paper);
   }
 
-  /* Dans le panneau Filtres, « Voir N secteurs » est l'action à faire : il passe
-     en fond plein, et « Filtres » (où l'on est déjà) en contour. */
+  /* Dans le panneau Filtres, il n'y a plus deux onglets mais une seule action :
+     « Voir N secteurs », en fond plein et sur toute la largeur. « Filtres »
+     disparaît (on y est déjà) : un onglet actif qui aurait l'air inactif, ou
+     deux boutons dont aucun n'est « sélectionné », brouillerait le message. */
+  body.mode-filtres #btn-vue-filtres {
+    display: none;
+  }
+  body.mode-filtres .bascule-vue {
+    right: 12px;
+  }
   body.mode-filtres #btn-vue-carte {
+    flex: 1;
     background: var(--forest);
     border-color: var(--forest);
     color: var(--paper);
-  }
-  body.mode-filtres #btn-vue-filtres[aria-pressed="true"] {
-    background: var(--paper);
-    border-color: var(--muted);
-    color: var(--ink);
   }
   /* Mode Filtres : #panneau-lateral devient le panneau plein écran, laissant
      l'en-tête visible (top:var(--hauteur-entete)) — même idiome que #map/
