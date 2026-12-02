@@ -49,12 +49,22 @@ a:visited { color: var(--forest); }
    Au doigt seulement : à la souris le pointeur est précis, et la règle
    n'existe que pour le tactile (même raisonnement que .legende-toggle). */
 @media (pointer: coarse) {
-  .home p a {
+  .home p a,
+  .pied-de-page a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: 44px;
     min-width: 44px;
+  }
+  /* Pied de page : un <nav> et non un <p>, donc hors de `.home p a`. Les
+     séparateurs « · » deviennent des éléments de flex, d'où le gap. */
+  .pied-de-page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    margin-top: 8px;
   }
   /* Liens d'achat de sources.html : seuls dans leur colonne. Les liens placés
      dans une phrase (mentions légales, auteur d'une source) restent à la
