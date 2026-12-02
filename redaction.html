@@ -259,34 +259,27 @@
 
 <h2>Soutien</h2>
 
-<h3>La phrase au pied de l'accueil, des sources et des mentions légales</h3>
+<h3>Le bouton Ko-fi au pied de l'accueil, des sources et des mentions légales</h3>
 <p class="decision">
-  Trois courtes phrases : l'origine des données et l'achat des topos, la gratuité,
-  le café. Ordre voulu : le don ne vient qu'après les éditeurs. Écartés : la liste
-  <span class="ecarte">(FFME, FFCAM, Club Silex)</span>, déjà sur
-  <code>sources.html</code>, et <span class="ecarte">« l'entretien des falaises »</span>,
-  qui faisait de l'achat d'un topo un geste de plus à justifier. Sans « tu » ni
-  « vous » : le reste du site vouvoie, une première version tutoyait, et la forme
-  impersonnelle évite d'avoir à trancher. Pas de « m'offrir » non plus : le bouton
-  porte déjà l'invitation. Pas d'objectif chiffré ni de compteur.
+  Un bouton seul, sans phrase. Une phrase d'accompagnement a été écrite puis
+  retirée : <span class="ecarte">« Tokelau s'appuie sur des topos papier (FFME,
+  FFCAM, Club Silex) que tu peux acheter… »</span> était longue et mêlait deux
+  demandes (acheter les topos, puis donner), et ses versions plus courtes
+  répétaient ce que dit déjà <code>sources.html</code>. Le bouton officiel suffit
+  à qui connaît Ko-fi, et la page Sources garde seule le discours sur les topos.
 </p>
 <p class="decision">
   Aucune promesse sur l'usage des dons : il n'y a pas d'accord avec les éditeurs,
-  et <span class="ecarte">« reversé aux éditeurs »</span> ou
-  <span class="ecarte">« pour les falaises »</span> sur un don serait une
-  promesse que rien ne tient. L'entretien des falaises n'est cité qu'à propos de
-  l'achat des topos, comme sur <code>sources.html</code>. Un test
-  (<code>statique.test.js</code>) refuse « redistribué » et « reversé » dans ce bloc.
+  et un « reversé aux éditeurs » ou un « pour les falaises » serait une promesse
+  que rien ne tient. Un test (<code>statique.test.js</code>) refuse « redistribué »
+  et « reversé » dans ce bloc.
 </p>
 <p class="decision">
-  Le lien est l'image officielle de Ko-fi (« Buy me a coffee », en anglais),
+  Le bouton est l'image officielle de Ko-fi (« Buy me a coffee », en anglais),
   servie par le site : aucun script ni image tierce, la CSP des pages les
   refuserait. C'est la seule image du site (voir « Pas d'icônes » dans
   <code>CLAUDE.md</code>). Un bouton contour en texte avait été essayé : plus
-  discret, mais moins reconnaissable pour qui connaît déjà Ko-fi.
-  Le bloc occupe la largeur du conteneur (texte à gauche, bouton à droite, en
-  colonne sur téléphone), sans plafond de largeur propre qui laissait le texte
-  s'arrêter au milieu de l'accueil. Pas de pied de page sur les pages carte et
+  discret, mais moins reconnaissable. Pas de pied de page sur les pages carte et
   pas de bouton dans les fiches de falaise : c'est un outil de terrain, un appel
   au don y gênerait.
 </p>

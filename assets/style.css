@@ -285,30 +285,15 @@ a:visited { color: var(--forest); }
   text-wrap: balance;
 }
 
-/* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Phrase
-   sobre en --muted et bouton image servi par le site (aucun script ni image
-   tierce : la CSP les refuserait). Une rangée texte + bouton, groupés à
-   gauche (le texte plafonné à 36em, environ 75 signes : au-delà il se lit mal,
-   et le bouton à l'autre bout de la page se détache du texte). Passe en colonne
-   quand la place manque. Le
-   lien fait 44px de haut au doigt. Aucune promesse de
-   redistribution : voir redaction.html. */
+/* Soutien du site (Ko-fi) : un bouton image au pied des pages de prose, servi par
+   le site (aucun script ni image tierce : la CSP les refuserait). Seul, sans
+   phrase : voir redaction.html. Le lien fait 44px de haut au doigt, par son
+   padding, l'image restant petite. */
 .soutien {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 32px;
   margin: 40px 0 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-.soutien p {
-  flex: 0 1 36em;
-  margin: 0;
-  text-wrap: balance;
+  font-size: 0;
 }
 .soutien a {
-  flex: none;
   display: inline-block;
   line-height: 0;
 }
@@ -317,7 +302,6 @@ a:visited { color: var(--forest); }
   height: 34px;
   width: auto;
 }
-/* Au doigt, le lien garde 44px de haut par son padding : l'image reste petite. */
 @media (pointer: coarse) {
   .soutien a {
     padding: 5px 0;
