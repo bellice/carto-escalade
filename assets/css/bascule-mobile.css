@@ -24,12 +24,20 @@
      les mêmes filtres par des chemins différents. */
   .legende-entete { display: none; }
 
+  /* « N secteurs affichés » n'est plus visible : le bouton « Voir N secteurs »
+     du bas donne déjà le nombre. La ligne reste dans la page, masquée
+     visuellement, pour que les lecteurs d'écran en entendent la mise à jour
+     (aria-live) : le texte d'un bouton, lui, n'est pas annoncé quand il change. */
   .legende-resultat {
     display: block;
-    margin: 0 0 8px;
-    font-family: var(--font-mono);
-    font-size: var(--fs-base);
-    color: var(--ink);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* Panneau "Filtres" plein écran : ces libellés sont le contenu principal
      d'un écran dédié, pas l'annotation discrète d'une légende annexe
