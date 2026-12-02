@@ -200,6 +200,14 @@ describe('Lieux publiés', () => {
   // dériver — un réexport qui ajoute vingt voies rendrait ces chiffres faux
   // en silence, exactement le genre d'écart que ce fichier existe pour
   // attraper (voir le « 111 falaises » corrigé sur cette même page).
+  // Liste « Couverture » du README public (.github/README.md) : chaque lieu publié y a
+  // son lien vers la carte, de sorte qu'un lieu ajouté ne soit pas oublié.
+  test('le README liste chaque lieu avec un lien vers sa carte', async () => {
+    const readme = await lire('.github/README.md');
+    const absents = LIEUX.filter((lieu) => !readme.includes(`](https://tokelau.fr/lieux/${lieu}/)`));
+    assert.deepEqual(absents, [], `.github/README.md ne liste pas : ${absents.join(', ')}`);
+  });
+
   // Barre « voies par niveau » de chaque lieu : trois parts (5 et moins, 6, 7 et
   // plus) calculées depuis les cotations de data.geojson, arrondies pour faire 100
   // (plus fort reste). Le texte sous les segments et la largeur des segments sont
