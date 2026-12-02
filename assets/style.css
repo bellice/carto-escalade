@@ -84,6 +84,12 @@ a:visited { color: var(--forest); }
   line-height: 1.5;
 }
 
+/* L'accueil seul est plus large : deux colonnes de lieux y tiennent. Les pages
+   de prose gardent 640px, soit environ 70 signes par ligne. */
+.home.accueil {
+  max-width: 880px;
+}
+
 /* Sur un grand écran, ce bloc mesure 425px de haut pour 900 de fenêtre : il
    se terminait avant la moitié, calé en haut comme un document plutôt que
    composé comme une page — plus de la moitié de l'écran restait vide dessous
@@ -206,15 +212,22 @@ a:visited { color: var(--forest); }
   text-wrap: balance;
 }
 
+/* L'accueil se range sur deux colonnes dès qu'elles tiennent à 280px, sans
+   seuil de media query (auto-fit) : une colonne sur téléphone, deux sur
+   ordinateur. Le filet est au-dessus de chaque entrée et sous la liste : il se
+   coupe entre les colonnes au lieu de traverser l'espace. */
 .sortie-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--stone-dark);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  column-gap: 48px;
+  border-bottom: 1px solid var(--stone-dark);
 }
 
 .sortie-list li {
-  border-bottom: 1px solid var(--stone-dark);
+  border-top: 1px solid var(--stone-dark);
 }
 
 /* Le lieu sur sa ligne, l'évènement en dessous — et non côte à côte : un nom
@@ -273,9 +286,9 @@ a:visited { color: var(--forest); }
 }
 
 /* Soutien du site (Ko-fi) : au pied des pages de prose, après le contenu. Une
-   phrase sobre en --muted et un bouton image servi par le site (aucun script ni
-   image tierce : la CSP les refuserait). Le lien fait 44px de haut, la hauteur
-   de l'image. Aucune promesse de redistribution : voir redaction.html. */
+   phrase sobre en --muted et un lien en bouton contour, dans la voix du site
+   (français, sans pictogramme ni image tierce : la CSP les refuserait). 44px
+   de haut au doigt. Aucune promesse de redistribution : voir redaction.html. */
 .soutien {
   margin: 40px 0 0;
   max-width: 34em;
@@ -286,13 +299,21 @@ a:visited { color: var(--forest); }
   margin: 0 0 12px;
 }
 .soutien a {
-  display: inline-block;
-  line-height: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--forest);
+  border-radius: 8px;
+  color: var(--forest);
+  font-weight: 600;
+  text-decoration: none;
 }
-.soutien img {
-  display: block;
-  height: 44px;
-  width: auto;
+@media (hover: hover) {
+  .soutien a:hover {
+    background: var(--forest);
+    color: var(--paper);
+  }
 }
 
 /* Discret : obligation légale (mentions légales), pas une invitation à

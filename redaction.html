@@ -263,7 +263,9 @@
 <p class="decision">
   La phrase reconnaît d'abord les topos (<span class="valeur">s'appuie sur des
   topos papier</span>), invite à les acheter, puis dit que le site est gratuit
-  avant de parler de Ko-fi. Ordre voulu : le don ne vient qu'après les éditeurs.
+  avant de parler du café. Ordre voulu : le don ne vient qu'après les éditeurs.
+  <span class="ecarte">(FFME, FFCAM, Club Silex)</span> est retiré : la liste est
+  sur <code>sources.html</code>, qui existe pour ça, et alourdissait la phrase.
   <span class="valeur">m'offrir un café</span> reste une proposition faite par une
   personne, sans objectif chiffré ni compteur.
 </p>
@@ -276,14 +278,31 @@
   (<code>statique.test.js</code>) refuse « redistribué » et « reversé » dans ce bloc.
 </p>
 <p class="decision">
+  Le lien est un bouton contour en texte, <span class="valeur">Offrir un café sur
+  Ko-fi</span>, et non l'image officielle « Buy me a coffee » : elle est en anglais,
+  elle porte un pictogramme (le site n'en a aucun, voir « Pas d'icônes » dans
+  <code>CLAUDE.md</code>) et c'était la seule image du site. Le texte suit la
+  typographie et la palette de la page, et ne dépend d'aucun fichier. Ko-fi
+  n'impose pas son image pour un simple lien. Pas de pied de page sur les pages
+  carte et pas de bouton dans les fiches de falaise : c'est un outil de terrain,
+  un appel au don y gênerait.
+</p>
+<p class="decision">
   <span class="valeur">tu</span> : la phrase est écrite au tutoiement, alors que
   le reste du site vouvoie (« Préparez la carte tant que vous avez du réseau »).
   À trancher : « que vous pouvez acheter… vous pouvez m'offrir un café » alignerait
   la voix sur le reste du site.
-  Le bouton est l'image officielle de Ko-fi (en anglais, « Buy me a coffee »),
-  servie par le site : aucun script ni image tierce, la CSP des pages les refuserait.
-  C'est la seule image du site (voir « Pas d'icônes » dans <code>CLAUDE.md</code>).
-  Les pages carte n'ont pas de pied de page et ne portent pas ce bloc.
+</p>
+
+<h3>L'accueil plus large que les autres pages</h3>
+<p class="decision">
+  L'accueil passe de 640 à 880 px et range les lieux sur deux colonnes
+  (<code>grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))</code> : une
+  colonne sur téléphone, deux dès que la place le permet, sans nouveau seuil de
+  media query). Les pages de prose (sources, mentions légales, 404) restent à
+  640 px : environ 70 signes par ligne, la mesure de lecture confortable.
+  <span class="ecarte">Tout élargir à 880 px</span> aurait rendu les paragraphes
+  trop longs à lire.
 </p>
 
 <footer>

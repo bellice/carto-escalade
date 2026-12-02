@@ -1126,17 +1126,17 @@ describe('Pages HTML', () => {
     }
   });
 
-  // Lien de soutien (Ko-fi) : bouton image servi par le site, lien simple. Ni script
-  // ni image tierce (la CSP des pages n'autorise que 'self' et data:). Les pages
+  // Lien de soutien (Ko-fi) : lien texte simple. Ni script ni image tierce (la CSP
+  // des pages n'autorise que 'self' et data:). Les pages
   // carte n'ont pas de pied de page, elles n'en portent pas.
   test('le lien Ko-fi est présent, sobre et sans élément tiers', async () => {
     for (const page of ['index.html', 'sources.html', 'mentions-legales.html']) {
       const html = await lire(page);
       const bloc = /<div class="soutien">([\s\S]*?)<\/div>/.exec(html);
       assert.ok(bloc, `${page} : bloc .soutien absent`);
-      const lien = /<a href="https:\/\/ko-fi\.com\/bellice" target="_blank" rel="noopener"><img src="(assets\/images\/[^"]+)" [^>]*alt="([^"]+)"/.exec(bloc[1]);
-      assert.ok(lien, `${page} : lien Ko-fi (ko-fi.com/bellice, target=_blank, rel=noopener, image locale avec alt) introuvable`);
-      await stat(join(RACINE, lien[1])); // l'image existe dans le dépôt
+      const lien = /<a href="https:\/\/ko-fi\.com\/bellice" target="_blank" rel="noopener">[^<]+<\/a>/.exec(bloc[1]);
+      assert.ok(lien, `${page} : lien Ko-fi (ko-fi.com/bellice, target=_blank, rel=noopener, texte) introuvable`);
+      assert.ok(!/<img/.test(bloc[1]), `${page} : le lien Ko-fi est un lien texte, sans image`);
       assert.ok(!/<script[^>]+src="https?:/.test(html), `${page} : script tiers`);
       assert.ok(!/<img[^>]+src="https?:/.test(html), `${page} : image tierce`);
       // Aucune promesse sur l'usage des dons (pas d'accord avec les éditeurs).
