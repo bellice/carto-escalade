@@ -243,27 +243,14 @@ describe('Lieux publiés', () => {
         .filter((p) => p.categorie === 'falaise');
       const secteurs = falaises.length;
       const voies = falaises.reduce((n, p) => n + (p.nb_voie_total || 0), 0);
-      // Une falaise peut porter plusieurs roches (« calcaire|grès|poudingue ») : on
-      // compte, par roche, les falaises qui la mentionnent, et l'accueil les
-      // liste toutes, de la plus fréquente à la moins fréquente (à égalité, ordre
-      // alphabétique). Garder la seule valeur la plus courante disait « grès »
-      // pour Cassis, où une falaise sur trois seulement est du grès pur.
-      const roches = new Map();
-      for (const p of falaises) {
-        for (const r of (p.type_roche || '').split('|').filter(Boolean)) roches.set(r, (roches.get(r) || 0) + 1);
-      }
-      const roche = [...roches.entries()]
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr'))
-        .map(([r]) => r).join(', ') || undefined;
-
-      // Un lieu sans roche ou sans aucune voie (voir lieuEncoreEnCoursDeSaisie)
+      // Un lieu sans roche saisie ou sans aucune voie (voir lieuEncoreEnCoursDeSaisie)
       // peut dire son avancement en mots plutôt qu'un décompte à "0 voies".
       // Rien à comparer alors : l'assertion au-dessus a vérifié que la ligne
-      // existe. Dès que roche ET voies sont saisies, le décompte strict
+      // existe. Dès que les voies sont saisies, le décompte strict
       // s'applique.
-      if (lieuEncoreEnCoursDeSaisie(geo) || roche === undefined) continue;
+      if (lieuEncoreEnCoursDeSaisie(geo)) continue;
 
-      const attendu = `${secteurs} secteurs · ${voies} voies · ${roche}`;
+      const attendu = `${secteurs} secteurs · ${voies} voies`;
       assert.equal(bloc[1].trim(), attendu,
         `${lieu} : l'accueil annonce « ${bloc[1].trim() }» alors que data.geojson ` +
         `donne « ${attendu} » — corriger index.html.`);

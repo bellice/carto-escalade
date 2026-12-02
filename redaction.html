@@ -243,8 +243,8 @@
 
 <h3>La ligne d'accueil : les chiffres, puis l'état</h3>
 <p class="decision">
-  Comme les trois autres lieux, Cassis et La Ciotat affiche secteurs, voies et
-  roche, recalculés depuis son data.geojson (voir plus haut, « La liste des
+  Comme les trois autres lieux, Cassis et La Ciotat affiche secteurs et voies,
+  recalculés depuis son data.geojson (voir plus haut, « La liste des
   lieux »). Sa saisie n'est pas finie : une partie des secteurs n'a pas encore
   de voies. Une seconde ligne, <span class="valeur">Recensement en
   cours</span>, le dit sous les chiffres, pour qu'un décompte de voies ne se
@@ -286,7 +286,7 @@
 
 <h3>Les barres de niveaux sous chaque lieu</h3>
 <p class="decision">
-  Sous « secteurs · voies · roche », un trait en trois segments : 5 et moins, 6,
+  Sous « secteurs · voies », un trait en trois segments : 5 et moins, 6,
   7 et plus, chacun avec son pourcentage écrit dessous. Les parts viennent des
   cotations de <code>data.geojson</code> et sont arrondies pour faire 100. Elles
   distinguent les lieux (Crozon est plus facile, la Drôme plus dure) sans
@@ -297,8 +297,12 @@
   vrai pour les quatre lieux. Le graphique est du SVG, et ses largeurs sont des
   attributs : la CSP des pages interdit les styles en ligne. Un test
   (<code>statique.test.js</code>) recalcule les pourcentages depuis les données.
-  La liste des roches (« grès, calcaire, poudingue » pour Cassis) suit le même
-  principe : toutes les roches du lieu, pas la seule plus fréquente.
+  <span class="ecarte">Le type de roche</span> a été retiré de la ligne : un lieu
+  en réunit souvent plusieurs (Cassis : grès, calcaire, poudingue), la liste
+  passait sur deux lignes, et personne ne choisit un lieu sur ce critère. Il
+  reste dans la fiche de chaque secteur, où il est exact. Une barre
+  couenne / grande voie a aussi été écartée : la couenne fait 77 à 92 % des
+  voies selon le lieu, quatre barres presque pleines ne distinguent rien.
 </p>
 
 <h3>L'accueil plus large que les autres pages</h3>

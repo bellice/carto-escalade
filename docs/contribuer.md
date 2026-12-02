@@ -37,7 +37,7 @@ cartes, et `--lieu` ne nommait que le dossier de destination.
 > génériques (un seul `<h1>`, CSP déclarée, aucun script inline), qui la
 > découvrent via son propre `index.html` (`trouverPagesPubliees()`, même
 > fichier). Si l'accueil affiche un état d'avancement à la place du décompte
-> secteurs/voies/roche habituel (une falaise sans aucun `type_roche` saisi
+> secteurs/voies habituel (une falaise sans aucun `type_roche` saisi
 > suffit à le signaler), `statique.test.js` le sait aussi et n'exige pas ce
 > décompte pour ce lieu — voir son commentaire.
 
