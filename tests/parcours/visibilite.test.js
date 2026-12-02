@@ -291,3 +291,63 @@ describe('Curseur de trajet : pouce et piste visibles', () => {
     });
   }
 });
+
+// Repère couenne / grande voie du détail des voies : l'ocre fait 3,08:1 sur
+// --paper et 2,88:1 sur une ligne zébrée. Mesuré dans les pixels, sur une ligne
+// zébrée et sur une ligne qui ne l'est pas : le repère est la seule marque du
+// type de voie, rien d'autre ne le dit sur la ligne.
+describe('Détail des voies : repère couenne sur les deux fonds', () => {
+  for (const nom of Object.keys(MOTEURS)) {
+    test(`${nom} : le repère se détache de la ligne zébrée comme de la ligne unie`, { timeout: 120000 }, async (t) => {
+      if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
+      const { contexte, page } = await ouvrir(nom);
+      try {
+        await ouvrirFalaise(page, REPERES.laTour);
+        await page.click('.popup .btn-voir-detail-voies');
+        await page.waitForSelector('.btn-tri-voies', { timeout: 10000 });
+        await page.waitForTimeout(400);
+
+        const lecteur = await contexte.newPage();
+        const lum = ([r, g, b]) => {
+          const [x, y, z] = [r, g, b].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * x + 0.7152 * y + 0.0722 * z;
+        };
+        const rapport = (a, b) => { const [x, y] = [lum(a), lum(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+        for (const [ligne, selecteur] of [
+          ['ligne unie', '.detail-voie:not(.detail-voie-impaire) .histo-swatch.couenne'],
+          ['ligne zébrée', '.detail-voie-impaire .histo-swatch.couenne'],
+        ]) {
+          const repere = page.locator(selecteur).first();
+          assert.ok(await repere.count(), `${nom} : aucun repère couenne sur une ${ligne}`);
+          await repere.scrollIntoViewIfNeeded();
+          const b = await repere.boundingBox();
+          const marge = 8;
+          const png = (await page.screenshot({
+            clip: { x: b.x - marge, y: b.y - marge, width: b.width + 2 * marge, height: b.height + 2 * marge },
+          })).toString('base64');
+          // Trois pixels sur l'axe horizontal du centre : le remplissage, juste
+          // hors du carré (le contour, s'il existe), puis le fond de la ligne.
+          const cy = marge + b.height / 2;
+          const points = [[marge + b.width / 2, cy], [marge - 0.5, cy], [marge - 5, cy]];
+          const [remplissage, bord, fond] = await lecteur.evaluate(async ([b64, pts]) => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${b64}`;
+            await img.decode();
+            const cv = document.createElement('canvas');
+            cv.width = img.width; cv.height = img.height;
+            const ctx = cv.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            return pts.map(([x, y]) => Array.from(ctx.getImageData(Math.floor(x), Math.floor(y), 1, 1).data).slice(0, 3));
+          }, [png, points]);
+          // La limite du repère : son remplissage ou son contour, le plus contrasté des deux contre le fond.
+          const limite = Math.max(rapport(remplissage, fond), rapport(bord, fond));
+          assert.ok(limite >= 3,
+            `${nom}, ${ligne} : repère couenne ${limite.toFixed(2)}:1 contre le fond (${fond}), seuil 3:1`);
+        }
+      } finally {
+        await contexte.close();
+      }
+    });
+  }
+});

@@ -160,6 +160,13 @@
    n'aurait aucun effet visible). */
 .detail-voie-impaire > * { background: var(--teinte-zebre); }
 .detail-voie-type { justify-content: center; }
+/* Contour --ink autour du repère couenne / grande voie, comme sur les cercles de
+   la carte. L'ocre fait 3,08:1 sur --paper mais 2,88:1 sur une ligne zébrée
+   (--teinte-zebre assombrit le fond), et le jeton ne peut pas foncer sans
+   rapprocher couenne et grande voie (voir --couenne dans tokens.css). Le
+   contour porte la limite à plus de 12:1 sur les deux fonds. box-shadow : il
+   ne change pas la taille du carré, donc ni la colonne ni la ligne. */
+.detail-voie .histo-swatch { box-shadow: 0 0 0 1px var(--ink); }
 .detail-voie-nom { overflow-wrap: anywhere; }
 .detail-voie-cotation { font-family: var(--font-mono); color: var(--muted); }
 .detail-voie-points, .detail-voie-hauteur {
