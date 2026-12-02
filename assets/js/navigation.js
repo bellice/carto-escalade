@@ -153,6 +153,10 @@ const popupElementCourant = () => {
 function ouvrirFalaise(cle, cameraDejaEncadree = false) {
   const entree = etat.index.get(cle);
   if (!entree) return;
+  // Fiche mobile déjà ouverte sur CETTE falaise (2e tap sur son cercle) : rien
+  // à refaire. Fermer puis rouvrir remettait le padding à zéro, la carte
+  // sautait d'une centaine de pixels puis revenait au cadrage de la fiche.
+  if (!estDesktop() && document.querySelector(`.maplibregl-popup .popup[data-cle="${CSS.escape(cle)}"]`)) return;
   if (etat.popupOuverte && !(estDesktop() && etat.popupOuverte.estPanneauFalaise)) {
     etat.popupOuverte.remove();
   }

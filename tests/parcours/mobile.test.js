@@ -439,3 +439,49 @@ describe('Cibles tactiles', () => {
     }
   });
 });
+
+// Un 2e tap sur le cercle dont la fiche est déjà ouverte fermait la fiche puis la
+// rouvrait : le padding repassait à zéro, la carte sautait d'une centaine de
+// pixels puis revenait au cadrage de la fiche. Le secteur doit rester où il est.
+describe('Fiche mobile : 2e tap sur le même secteur', () => {
+  test('la carte ne bouge pas', { timeout: 90000 }, async () => {
+    const { contexte, page } = await nouveauContexte(navigateur,
+      { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    try {
+      await exposerCarte(page);
+      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
+      await attendreCarte(page);
+      await ouvrirFalaise(page, REPERES.laTour);
+      await page.waitForTimeout(1500);
+
+      const ecart = await page.evaluate(async (coord) => {
+        const carte = window.__carteTest;
+        const avant = carte.project(coord);
+        const hauteurs = [];
+        let suivre = true;
+        const echantillonner = () => { hauteurs.push(carte.project(coord).y); if (suivre) requestAnimationFrame(echantillonner); };
+        echantillonner();
+
+        // 2e tap : le cercle est à l'écran, sous le doigt.
+        const canvas = carte.getCanvas();
+        const cadre = canvas.getBoundingClientRect();
+        const commun = { bubbles: true, clientX: cadre.left + avant.x, clientY: cadre.top + avant.y, button: 0 };
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          canvas.dispatchEvent(new MouseEvent(type, commun));
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+        suivre = false;
+        return {
+          ouverte: Boolean(document.querySelector('.maplibregl-popup .popup')),
+          deplacement: Math.max(...hauteurs.map((y) => Math.abs(y - avant.y))),
+        };
+      }, REPERES.laTour.coord);
+
+      assert.equal(ecart.ouverte, true, 'la fiche doit rester ouverte');
+      assert.ok(ecart.deplacement <= 2,
+        `le secteur a bougé de ${ecart.deplacement.toFixed(0)} px à l'écran pendant le 2e tap`);
+    } finally {
+      await contexte.close();
+    }
+  });
+});
