@@ -24,12 +24,23 @@ const btnEpuree = document.querySelector('.btn-epuree');
 const selectCotationMin = document.getElementById('cotation-min');
 const selectCotationMax = document.getElementById('cotation-max');
 
+// Part du curseur « Depuis le gîte » déjà réglée (0 à 1), lue par la feuille de
+// style pour colorer la piste : voir legende-filtres.css.
+function poserPartCurseurTemps() {
+  const min = Number(filtreTemps.min);
+  const max = Number(filtreTemps.max);
+  filtreTemps.style.setProperty('--part', String(max > min ? (Number(filtreTemps.value) - min) / (max - min) : 1));
+}
+
 // Remet le seuil "Depuis le gîte" à son plafond (= aucune falaise
 // exclue) — utilisé par "Tout voir" et par allerVers() quand la cible
 // d'une navigation serait autrement masquée par ce filtre.
 export function reinitialiserFiltreTemps() {
   etat.filtres.tempsMaxGite = etat.filtres.tempsGitePlafond;
-  if (filtreTemps) filtreTemps.value = String(etat.filtres.tempsGitePlafond);
+  if (filtreTemps) {
+    filtreTemps.value = String(etat.filtres.tempsGitePlafond);
+    poserPartCurseurTemps();
+  }
   if (filtreTempsValeur && Number.isFinite(etat.filtres.tempsGitePlafond)) {
     filtreTempsValeur.textContent = `≤ ${etat.filtres.tempsGitePlafond} min`;
   }
@@ -217,9 +228,11 @@ export function configurerFiltreTemps(tempsDepuisGite) {
   filtreTemps.max = String(plafond);
   filtreTemps.step = '5';
   filtreTemps.value = String(plafond);
+  poserPartCurseurTemps();
   filtreTempsValeur.textContent = `≤ ${plafond} min`;
   legendeTemps.hidden = false;
   filtreTemps.addEventListener('input', () => {
+    poserPartCurseurTemps();
     etat.filtres.tempsMaxGite = Number(filtreTemps.value);
     filtreTempsValeur.textContent = `≤ ${filtreTemps.value} min`;
     rafraichirBoutonReinitialiserFiltres();

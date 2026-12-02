@@ -478,7 +478,58 @@
      pour déclencher une barre de défilement horizontale sur toute la
      légende. box-sizing:border-box ne rattrape pas les marges. */
   margin: 0;
-  accent-color: var(--forest);
+  /* Dessiné par la feuille de style plutôt que par le navigateur : WebKit ne
+     tient pas compte d'accent-color pour un curseur et peint un pouce blanc sur
+     fond blanc (1,04:1 contre --paper), Chromium une piste restante à 2:1.
+     Pouce --forest (9,33:1), piste bordée de --muted (6,19:1), partie réglée
+     en --forest. --part (0 à 1) est posée par filtres.js, car seul Firefox
+     offre un pseudo-élément pour la partie remplie. */
+  --pouce: 28px;
+  --piste: 8px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: var(--pouce);
+}
+.legende-temps input[type="range"]::-webkit-slider-runnable-track {
+  box-sizing: border-box;
+  height: var(--piste);
+  border: 1px solid var(--muted);
+  border-radius: var(--piste);
+  background:
+    linear-gradient(var(--forest), var(--forest)) 0 0 / calc(var(--pouce) / 2 + (100% - var(--pouce)) * var(--part, 1)) 100% no-repeat,
+    var(--stone);
+}
+.legende-temps input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: var(--pouce);
+  height: var(--pouce);
+  margin-top: calc((var(--piste) - var(--pouce)) / 2);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--forest);
+}
+.legende-temps input[type="range"]::-moz-range-track {
+  box-sizing: border-box;
+  height: var(--piste);
+  border: 1px solid var(--muted);
+  border-radius: var(--piste);
+  background: var(--stone);
+}
+.legende-temps input[type="range"]::-moz-range-progress {
+  height: calc(var(--piste) - 2px);
+  border-radius: var(--piste);
+  background: var(--forest);
+}
+.legende-temps input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: var(--pouce);
+  height: var(--pouce);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--forest);
 }
 .filtre-temps-valeur {
   flex-shrink: 0;
