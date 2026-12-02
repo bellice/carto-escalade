@@ -3,8 +3,6 @@
 ## Conventions de commit
 
 - Un commit par étape logique.
-- Aucune ligne d'attribution (`Co-Authored-By`, etc.) : règle de
-  `CLAUDE.md`, vérifiée par le hook `.claude/hooks/bloquer-mention-ia.sh`.
 
 ## Ajouter un lieu
 

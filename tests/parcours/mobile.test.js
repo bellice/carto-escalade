@@ -384,7 +384,7 @@ describe('En-tête sur écran étroit', () => {
 });
 
 describe('Cibles tactiles', () => {
-  // Règle de CLAUDE.md : 44px sur pointeur grossier. On mesure la zone qui
+  // Règle du dépôt (docs/regles.md) : 44px sur pointeur grossier. On mesure la zone qui
   // répond au doigt (elementFromPoint, du centre vers les bords), pas la boîte :
   // plusieurs cibles s'étendent par pseudo-élément sans changer la mise en page.
   // Mesure au pixel entier : une zone de 44px sort à 43 ou 44.

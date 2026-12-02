@@ -310,7 +310,7 @@ Exemptés par WCAG (composant désactivé) mais mesurés : « Voir » et « Réi
 
 Cause identifiée pour les listes de cotation : `legende-filtres.css:127` pose `min-height: 44px` sur pointeur grossier, puis `adaptations.css:58` (chargée après, même spécificité) pose `min-height: 32px` sans condition, et gagne.
 
-Le dépôt s'impose 44 px « partout où une action est cliquable » (`CLAUDE.md`). Son test de cibles (`mobile.test.js`) mesure l'accueil, la 404 et les pages carte sans fiche ouverte, avec un plancher de 24 px : aucun des composants de la fiche n'est couvert, ni les cibles entre 24 et 43 px.
+Le dépôt s'impose 44 px « partout où une action est cliquable » (`docs/regles.md`). Son test de cibles (`mobile.test.js`) mesure l'accueil, la 404 et les pages carte sans fiche ouverte, avec un plancher de 24 px : aucun des composants de la fiche n'est couvert, ni les cibles entre 24 et 43 px.
 
 ### 4.3 Écart entre cibles sous 8 px
 

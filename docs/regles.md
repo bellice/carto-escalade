@@ -1,9 +1,37 @@
 # Règles du projet
 
 Le site s'appuie sur les standards du web : HTML sémantique, CSS natif,
-JavaScript en modules ES, aucune dépendance en production. Ces règles
-complètent celles de [`CLAUDE.md`](../CLAUDE.md) (contraintes techniques,
-écriture, attribution).
+JavaScript en modules ES, aucune dépendance en production.
+
+## Contraintes techniques
+
+- **Pas d'icônes.** Le vocabulaire visuel du site est textuel (mono, badges,
+  pastilles de couleur), jamais en pictogrammes.
+- **Cibles tactiles de 44 px minimum** sur pointeur grossier
+  (`@media (pointer: coarse)`), partout où une action est cliquable.
+- **Site sans dépendance.** Le dépôt est la source commentée. Le déploiement
+  (`.github/workflows/pages.yml`) retire les commentaires du JS, du CSS et du
+  HTML avec `outils/construire-site.js` (Node seul), et rien d'autre : pas de
+  bundler, pas de transpileur, pas de renommage, pas de `node_modules` en
+  production. MapLibre est copié dans `assets/vendor/maplibre/` (jamais chargé
+  depuis un CDN), publié tel quel ; mise à jour : `docs/maplibre.md`. Les
+  exclusions sont dans `_config.yml`.
+- **Tests avant tout push.** `test:statique` (structure du dépôt,
+  `_config.yml`, service worker, ~2 s) à chaque push. `test:parcours`
+  (Playwright, bout en bout, ~3 min 40) dès que le push touche `assets/`, un
+  `index.html` ou un `data.geojson` ; inutile pour un changement de doc seul.
+
+## Écriture
+
+- **Commentaires HTML/CSS concis.** Un commentaire qui empêche une
+  régression silencieuse (piège CSP, couplage entre ce HTML et un sélecteur
+  JS/CSS ailleurs, une mesure qui justifie une valeur qui a l'air arbitraire)
+  reste dans le fichier, mais dit le fait, pas l'historique de la réflexion qui
+  y a mené. Pas de phrases entières en majuscules pour l'emphase (sauf acronyme
+  réel : CSP, WCAG, DOM).
+- Un choix de mot ou de formulation (pourquoi ce texte plutôt qu'un autre) est
+  documenté dans [redaction.html](../redaction.html), pas en commentaire dans le
+  HTML, sauf si sa perte casserait autre chose qu'une phrase.
 
 ## Fonctionne sans JavaScript
 

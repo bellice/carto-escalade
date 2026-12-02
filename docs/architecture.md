@@ -1,7 +1,7 @@
 # Architecture
 
 Notes de conception qui ne tiennent pas dans un commentaire de code. Les règles
-du projet sont dans [`CLAUDE.md`](../CLAUDE.md) et [regles.md](regles.md).
+du projet sont dans [regles.md](regles.md).
 
 ## Structure
 

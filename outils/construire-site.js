@@ -17,8 +17,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RACINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Jamais publiés, quoi que dise _config.yml.
-const TOUJOURS_EXCLUS = ['.git', '.github', '.claude', '.vite', '.gitignore', '_site', '_config.yml', 'node_modules'];
+// Jamais publiés, quoi que dise _config.yml. Tout fichier ou dossier caché (nom
+// commençant par un point : .git, .github, .vite, réglages d'outils) l'est aussi.
+const TOUJOURS_EXCLUS = ['_site', '_config.yml', 'node_modules'];
 
 const ESPACE_COMMENTAIRE = /[ \t]/;
 const MOTS_AVANT_REGEX = new Set(['return', 'typeof', 'case', 'delete', 'void', 'throw', 'in', 'of', 'new', 'else', 'do', 'yield', 'await']);
@@ -198,7 +199,7 @@ export function construire(source, destination) {
     for (const nom of readdirSync(dossier)) {
       const chemin = join(dossier, nom);
       const rel = relative(racine, chemin).split(sep).join('/');
-      if (exclus.has(rel)) continue;
+      if (exclus.has(rel) || nom.startsWith('.')) continue;
       if (statSync(chemin).isDirectory()) { copier(chemin); continue; }
       const extension = nom.slice(nom.lastIndexOf('.'));
       // Code tiers copié tel quel : retirer ses commentaires en changerait les octets.

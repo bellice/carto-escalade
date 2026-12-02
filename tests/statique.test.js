@@ -1647,7 +1647,7 @@ describe('Site construit (outils/construire-site.js)', () => {
   const existe = (rel) => stat(join(dossier, rel)).then(() => true, () => false);
 
   test('les fichiers internes ne sont pas publiés, le site si', async () => {
-    for (const rel of ['tests', 'outils', 'README.md', 'CLAUDE.md', 'package.json', '.github', '.git']) {
+    for (const rel of ['tests', 'outils', 'README.md', 'package.json', '.github', '.git']) {
       assert.equal(await existe(rel), false, `${rel} ne doit pas être publié`);
     }
     for (const rel of ['index.html', 'sw.js', 'manifest.webmanifest', '404.html', 'assets/style.css',
