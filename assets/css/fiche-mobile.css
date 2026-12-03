@@ -100,13 +100,7 @@
      espace élargi (repéré après test) — même raisonnement déjà appliqué
      ailleurs sur ce fichier (ex. .voies-case avant refonte). histo-cases
      élargi en conséquence (2 cases de 13px + marge, au lieu de 10px). */
-  .histo-case {
-    width: 13px;
-    height: 13px;
-  }
-  .histo-cases {
-    width: 28px;
-  }
+  .fiche-voies-resume { --case-histo: 13px; }
 
   /* Micro-libellés de la fiche (Roche/Parking via .info-label/.info-valeur ;
      Voies/Grimpe/Roche via .col-label/.col-valeur ; "Cotation (hors trad et

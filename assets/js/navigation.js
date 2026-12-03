@@ -15,7 +15,7 @@ import {
 import { definirVueMobile, reinitialiserRecherche } from './panneau-lateral.js';
 import { compterDansFourchette, estDuStyle, estFalaiseVideDansMode } from './donnees.js';
 import {
-  definirModeFigure, reinitialiserFiltreCotation, reinitialiserFiltreEnsoleillement, reinitialiserFiltreStyle, reinitialiserFiltreTemps,
+  definirModeFigure, reinitialiserFiltreCotation, reinitialiserFiltreEnsoleillement, reinitialiserFiltreStyle,
 } from './filtres.js';
 import { ZOOM_LABELS_SECTEUR, ajouterLabelsSecteurs, ajouterLabelsSites } from './labels.js';
 import { cablerActionsFiche } from './actions-fiche.js';
@@ -23,7 +23,7 @@ import { cablerActionsFiche } from './actions-fiche.js';
 const recherche = document.querySelector('.recherche input');
 
 // Contexte partagé pour ouvrirPopupFalaise (couche native) : mêmes
-// callbacks que les popups des marqueurs DOM parking/gîte.
+// callbacks que les popups des marqueurs DOM parking.
 const ctxPopup = {
   enSurbrillance,
   onSelectionFalaise: definirFalaiseSelectionnee,
@@ -48,7 +48,7 @@ export const ctxPanneau = {
 
 // Le panneau falaise desktop est-il ouvert ? État réel porté par le DOM
 // (classe .ouvert sur #panneau-falaise), PAS par popupOuverte : ouvrir une
-// popup parking/gîte pendant que le panneau est ouvert écrase popupOuverte
+// popup parking pendant que le panneau est ouvert écrase popupOuverte
 // (qui n'est alors plus le panneau) sans fermer le panneau — toute logique
 // de fermeture (clic hors falaise, Échap) doit donc lire le DOM, pas
 // popupOuverte.estPanneauFalaise.
@@ -75,7 +75,7 @@ let synchroUrlPlanifiee = false;
 let rejeuEnCours = false; // popstate en cours : l'URL est déjà la bonne
 
 // Clé de la fiche FALAISE affichée (panneau desktop ou popup mobile), ou null.
-// Une popup parking/gîte ouverte par-dessus le panneau ne compte pas.
+// Une popup parking ouverte par-dessus le panneau ne compte pas.
 function cleFicheFalaiseOuverte() {
   const el = (panneauFalaiseOuvert() && document.querySelector('#panneau-falaise .popup'))
     || popupElementCourant();
@@ -84,7 +84,7 @@ function cleFicheFalaiseOuverte() {
 }
 
 // Clé de la falaise dont le slug est la valeur de ?falaise=, ou null. Le slug est
-// le seul format : une ancienne clé nom::secteur, un nom de parking ou de gîte
+// le seul format : une ancienne clé nom::secteur, un nom de parking
 // ne désignent rien.
 function cleDepuisParametre(valeur) {
   if (!valeur) return null;
@@ -136,7 +136,7 @@ function rejouerUrlFiche() {
 }
 
 // Élément .popup actuellement affiché, qu'il vive dans une popup flottante
-// MapLibre (mobile/parking/gîte) ou dans le panneau desktop (panneauFacade,
+// MapLibre (mobile/parking) ou dans le panneau desktop (panneauFacade,
 // sans .getElement() propre) — les deux cas donnent un point d'entrée DOM
 // différent, factorisé ici pour ne pas le refaire à chaque appelant.
 const popupElementCourant = () => {
@@ -187,18 +187,16 @@ function allerVers(cle, origineCle, conserverRecherche) {
   // estFalaiseVideDansMode), on repasse sur "Toutes les voies" plutôt que
   // de laisser une popup s'ouvrir sans aucun figuré en dessous. Même
   // vérification pour l'origine d'un lien croisé (cas plus rare, mais même
-  // risque). Même logique pour "Depuis le gîte" (falaise au-delà du seuil),
+  // risque). Même logique pour
   // l'ensoleillement, et la fourchette de cotation (aucune voie dans les
   // bornes choisies) : chacun peut masquer la cible d'une navigation
   // explicite, chacun est levé si c'est le cas.
-  const tempsGiteEmpecheVisibilite = (entree) => entree.tempsGite != null && entree.tempsGite > etat.filtres.tempsMaxGite;
   const ensoleillementEmpecheVisibilite = (entree) => etat.filtres.ensoleillement.length && !etat.filtres.ensoleillement.includes(entree.ensoleillement);
   const cotationEmpecheVisibilite = (entree) => filtreCotationActif()
     && !compterDansFourchette(entree.cotations, etat.filtres.cotationMin, etat.filtres.cotationMax);
   const seraitMasquee = (entree) => entree && entree.cat === 'falaise' && (
     estFalaiseVideDansMode(entree, etat.modeFigureActuel, etat.filtres.pratique)
     || !estDuStyle(entree, etat.filtres.pratique)
-    || tempsGiteEmpecheVisibilite(entree)
     || ensoleillementEmpecheVisibilite(entree)
     || cotationEmpecheVisibilite(entree));
   const cibleSeraitMasquee = seraitMasquee(cible);
@@ -206,13 +204,12 @@ function allerVers(cle, origineCle, conserverRecherche) {
   if (cibleSeraitMasquee || origineSeraitMasquee) {
     reinitialiserFiltreStyle();
     definirModeFigure('aucun');
-    reinitialiserFiltreTemps();
     reinitialiserFiltreEnsoleillement();
     reinitialiserFiltreCotation();
   }
 
   // Cible falaise -> elle devient la sélection (ses parkings deviennent
-  // pertinents). Sinon (cible parking/gîte), on garde l'origine si c'est
+  // pertinents). Sinon (cible parking), on garde l'origine si c'est
   // une falaise (ex. lien "Parking" depuis une falaise) pour que son
   // parking reste visible ; sans ça le close de la popup d'origine (juste
   // avant cet appel, voir le lien "lien-secteur" de l'écouteur délégué)
@@ -229,7 +226,7 @@ function allerVers(cle, origineCle, conserverRecherche) {
   etat.map.stop();
   reinitialiserPadding(etat.map);
 
-  // Position à l'écran d'une entrée : marqueur DOM (parking/gîte) ou
+  // Position à l'écran d'une entrée : marqueur DOM (parking) ou
   // coordonnées directes (falaise en couche native — plus de marqueur).
   const pointDe = (e) => (e.marker ? e.marker.getLngLat() : [e.lon, e.lat]);
 
@@ -465,7 +462,7 @@ export function cablerClicCarte() {
         }
       }
     } else if (etat.popupOuverte && !(estDesktop() && etat.popupOuverte.estPanneauFalaise)) {
-      // Une popup FLOTTANTE (parking/gîte, ou fiche falaise mobile) est
+      // Une popup FLOTTANTE (parking, ou fiche falaise mobile) est
       // ouverte : on ne ferme QUE celle-là. Les popups sont créées avec
       // closeOnClick:false (voir marqueurs.js) précisément pour reprendre
       // la main ici : sur desktop, une popup parking peut être affichée
@@ -508,10 +505,10 @@ export function cablerNavigation() {
         masquerDetailVoies(popupEl, etat.ficheReduite);
         return;
       }
-      // Ferme d'abord une éventuelle popup flottante (parking/gîte), puis le
+      // Ferme d'abord une éventuelle popup flottante (parking), puis le
       // panneau falaise s'il reste ouvert. L'état du panneau est lu dans le
       // DOM (panneauFalaiseOuvert), pas dans popupOuverte : une popup
-      // parking/gîte ouverte par-dessus le panneau écrase popupOuverte sans
+      // parking ouverte par-dessus le panneau écrase popupOuverte sans
       // fermer le panneau, qui resterait sinon fermable seulement par son
       // bouton ×.
       if (etat.popupOuverte && !(estDesktop() && etat.popupOuverte.estPanneauFalaise)) {

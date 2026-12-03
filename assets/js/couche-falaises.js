@@ -10,7 +10,7 @@ import {
 // ZOOM_SIMPLIFICATION (vue d'ensemble) : à cette échelle, les cercles
 // proportionnels se chevauchent trop entre eux pour rester lisibles
 // (certains sommets ont leurs secteurs à quelques dizaines de mètres les
-// uns des autres). Les parkings/gîte suivent la même règle — un parking à
+// uns des autres). Les parkings suivent la même règle — un parking à
 // 22px à côté de falaises réduites à 7px jurerait visuellement, même si
 // eux n'ont pas de recouvrement à résoudre en soi. Restaurés dès qu'on
 // zoome sur un site — cf. .zoom-eloigne dans le CSS.
@@ -20,7 +20,7 @@ export function appliquerSimplificationZoom() {
   etat.modeSimplifieActuel = simplifie;
   // Falaises : la réduction à un petit point uniforme est portée par des
   // expressions de zoom dans la couche native (voir construireCoucheFalaises)
-  // — on ne touche ici qu'aux marqueurs DOM restants (parkings, gîte).
+  // — on ne touche ici qu'aux marqueurs DOM restants (parkings).
   etat.entries.forEach((entree) => {
     if (entree.cat === 'falaise' || !entree.marker) return;
     entree.marker.getElement().classList.toggle('zoom-eloigne', simplifie);
@@ -49,7 +49,7 @@ export function rafraichirLegendeFalaises() {
 // l'échelle quand le geojson atteindra des milliers d'entrées, et le tri des
 // cercles par taille se fait dans la SOURCE, sans réordonnancement DOM.
 // promoteId: 'cle' — le feature-state s'indexe sur la clé falaise, stable.
-// Les marqueurs DOM (parkings, gîte, libellés) passent au-dessus de cette
+// Les marqueurs DOM (parkings, libellés) passent au-dessus de cette
 // couche : les falaises restent SOUS les parkings.
 export function construireCoucheFalaises() {
   etat.map.addSource('falaises', {

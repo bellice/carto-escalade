@@ -81,34 +81,6 @@ describe('Démarrage', () => {
       await contexte.close();
     }
   });
-
-  // Régression réelle : une reconstruction de la base vide le cache des temps
-  // de trajet, trajet_gite_min repasse à null, et ce curseur disparaît de
-  // l'interface sans le moindre message. statique.test.js couvre la donnée ;
-  // ici on couvre le fait qu'elle atteint bien l'écran.
-  test('le curseur « trajet depuis le gîte » est proposé', { timeout: 90000 }, async () => {
-    const { contexte, page } = await nouveauContexte(navigateur);
-    try {
-      await exposerCarte(page);
-      await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
-      await attendreCarte(page);
-
-      const filtre = await page.evaluate(() => {
-        const bloc = document.getElementById('legende-temps');
-        const curseur = document.getElementById('filtre-temps');
-        return {
-          visible: bloc ? !bloc.hidden : false,
-          min: curseur?.min,
-          max: curseur?.max,
-        };
-      });
-      assert.equal(filtre.visible, true,
-        'Curseur absent : trajet_gite_min probablement null (relancer refresh_trajet_gite.py)');
-      assert.ok(Number(filtre.max) > Number(filtre.min), 'Bornes du curseur incohérentes');
-    } finally {
-      await contexte.close();
-    }
-  });
 });
 
 // Un point de la carte est un couple site+secteur, pas une falaise : 111 points

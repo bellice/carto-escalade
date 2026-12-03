@@ -28,7 +28,7 @@ after(async () => {
 // ignoré en silence (la légende proportionnelle passait de 18/30/52 px à 4 px sans
 // aucune erreur visible). Ce parcours écoute securitypolicyviolation sur tout ce
 // qu'un visiteur peut faire (légende, filtres, recherche, zooms, fiche, détail des
-// voies, GPS, popups parking et gîte, bascule Carte/Filtres, poignée) et échoue à la
+// voies, GPS, popups parking, bascule Carte/Filtres, poignée) et échoue à la
 // première violation. Chaque étape lève une erreur si son élément manque : un
 // parcours qui s'arrête en route ne prouverait rien.
 describe('CSP : aucun style refusé sur un parcours complet', () => {
@@ -73,11 +73,6 @@ describe('CSP : aucun style refusé sur un parcours complet', () => {
           await page.locator('#cotation-min').selectOption({ index: 0 });
           await page.locator('#cotation-max').selectOption({ index: derniere });
           await page.locator('#legende-ensoleillement button, #legende-ensoleillement label').first().click();
-          await page.evaluate(() => {
-            const curseur = document.querySelector('#legende-temps input[type="range"]');
-            curseur.value = curseur.min;
-            curseur.dispatchEvent(new Event('input', { bubbles: true }));
-          });
           await page.locator('.recherche-champ input').fill('Saoû');
           await page.keyboard.press('Enter');
           await page.waitForTimeout(800);
@@ -111,9 +106,6 @@ describe('CSP : aucun style refusé sur un parcours complet', () => {
         await page.locator('.marqueur-parking:not(.masque)').first().focus();
         await page.keyboard.press('Enter');
         await page.waitForSelector('.popup .cat-tag.parking', { timeout: 5000 });
-        await page.locator('.marqueur-hebergement').first().focus();
-        await page.keyboard.press('Enter');
-        await page.waitForSelector('.popup .cat-tag.gite', { timeout: 5000 });
         await page.keyboard.press('Escape');
 
         const violations = await page.evaluate(() => window.__violationsCsp);

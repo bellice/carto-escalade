@@ -30,7 +30,7 @@ async function gabaritDeCarte(page) {
   return page.evaluate(() => window.__carteTest.getSource('openmaptiles').tiles[0]);
 }
 
-// Points (falaises, parkings, gîte) d'un lieu, lus dans son data.geojson.
+// Points (falaises, parkings) d'un lieu, lus dans son data.geojson.
 async function pointsDuLieu(lieu) {
   const { readFile } = await import('node:fs/promises');
   const geo = JSON.parse(await readFile(new URL(`../../lieux/${lieu}/data.geojson`, import.meta.url), 'utf8'));

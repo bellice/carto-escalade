@@ -4,7 +4,7 @@
 
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
 import {
-  calculerMaxima, calculerTempsDepuisGite, indexerParkingInfos, indexerSources, slugsFalaises,
+  calculerMaxima, indexerParkingInfos, indexerSources, slugsFalaises,
 } from './donnees.js';
 import { ZOOM_SIMPLIFICATION, ZOOM_VUE_ENSEMBLE_MAX, etat } from './etat.js';
 import { addMarker, cablerFermetureManuellePanneau } from './marqueurs.js';
@@ -25,7 +25,7 @@ import {
 } from './couche-falaises.js';
 import { monterPreparationHorsLigne } from './hors-ligne.js';
 import {
-  ajusterLegendeAuxDonnees, cablerFiltres, configurerFiltreEnsoleillement, configurerFiltreStyle, configurerFiltreTemps, configurerReinitialisationFiltres, preparerFourchette,
+  ajusterLegendeAuxDonnees, cablerFiltres, configurerFiltreEnsoleillement, configurerFiltreStyle, configurerReinitialisationFiltres, preparerFourchette,
 } from './filtres.js';
 
 const btnReinitialiserFiltres = document.getElementById('reinitialiser-filtres');
@@ -34,7 +34,6 @@ const etatChargement = document.getElementById('etat-chargement');
 function construireEntrees(geojson) {
   const parkingInfos = indexerParkingInfos(geojson);
   etat.maxima = calculerMaxima(geojson);
-  const tempsDepuisGite = calculerTempsDepuisGite(geojson);
   const sourcesIndex = indexerSources(geojson);
   geojson.features.forEach(f => {
     const entree = addMarker(etat.map, f, parkingInfos, etat.maxima, enSurbrillance, definirFalaiseSelectionnee, suivrePopup, () => etat.ficheReduite, (id) => etat.baseRoutes + id + '.json');
@@ -42,7 +41,6 @@ function construireEntrees(geojson) {
     etat.index.set(entree.cle, entree);
     if (entree.cat !== 'falaise') return;
 
-    entree.tempsGite = tempsDepuisGite.get(entree.cle) ?? null;
     // Résolu une fois ici (topo_id -> {nom, url}) plutôt que dans
     // popups.js : ce module ne connaît que p (voir son en-tête, "chaque
     // fonction ne dépend que de ses paramètres") — pas d'accès à
@@ -74,7 +72,6 @@ function construireEntrees(geojson) {
   // (collisions), pas une entrée à la fois.
   const falaises = etat.entries.filter((en) => en.cat === 'falaise');
   slugsFalaises(falaises.map((en) => en.p)).forEach((slug, i) => { falaises[i].slug = slug; });
-  return tempsDepuisGite;
 }
 
 // La carte est créée AVEC ses bounds réelles (calculées juste avant) plutôt
@@ -89,7 +86,7 @@ function creerCarte(geojson) {
     container: 'map',
     // "positron" (fond neutre, peu de POI/labels) plutôt que "liberty"
     // (style généraliste chargé) : le fond doit rester discret pour que
-    // les marqueurs falaise/parking/gîte restent la figure dominante
+    // les marqueurs falaise/parking restent la figure dominante
     // (principe figure-fond) — et un style plus simple charge/peint
     // aussi plus vite.
     style: 'https://tiles.openfreemap.org/styles/positron',
@@ -132,7 +129,7 @@ function creerCarte(geojson) {
     if (etat.borneGlobale) etat.map.fitBounds(etat.borneGlobale, { padding: margeToutVoir(), maxZoom: ZOOM_VUE_ENSEMBLE_MAX });
     // « Tout voir » est un contrôle de caméra : il efface ce qui relève de la
     // navigation (sélection, recherche) mais laisse les filtres (Type de voie,
-    // Cotation, Ensoleillement, Trajet depuis le gîte), qui sont des choix
+    // Cotation, Ensoleillement), qui sont des choix
     // explicites. Avec un filtre actif, la vue d'ensemble peut ne montrer que
     // quelques secteurs : c'est l'effet du filtre, « Réinitialiser » l'efface.
     etat.falaiseSelectionneeCle = null;
@@ -170,7 +167,7 @@ function afficherCoucheFalaises() {
 }
 
 // « Préparer » : monté seulement ici, une fois connus les points réels de
-// la sortie (falaises + parkings + gîte) — ce sont eux qui déterminent les
+// la sortie (falaises + parkings) — ce sont eux qui déterminent les
 // tuiles à télécharger. Idempotent : ne fait rien si le bloc existe déjà
 // (rechargement après un "Réessayer").
 function monterHorsLigne(geojson) {
@@ -224,7 +221,7 @@ function chargerDonnees() {
     })
     .then((geojson) => {
       creerCarte(geojson);
-      const tempsDepuisGite = construireEntrees(geojson);
+      construireEntrees(geojson);
       afficherCoucheFalaises();
       ouvrirLienProfond();
       ajouterLabelsDeSite(geojson);
@@ -234,8 +231,7 @@ function chargerDonnees() {
       appliquerSimplificationZoom();
       ajouterLabelsDeSecteur(geojson);
       remplirAutocompletion(geojson);
-      ajusterLegendeAuxDonnees(geojson);
-      configurerFiltreTemps(tempsDepuisGite);
+      ajusterLegendeAuxDonnees();
       configurerFiltreEnsoleillement();
       configurerFiltreStyle();
       configurerReinitialisationFiltres();

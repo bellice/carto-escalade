@@ -1,7 +1,7 @@
-// popups.js — assemble le HTML des 3 popups (falaise, parking, gîte) à partir
+// popups.js — assemble le HTML des 2 popups (falaise, parking) à partir
 // des briques de rose-des-vents.js, liens-acces.js et champs-fiche.js. Pur
 // templating : pas d'état, chaque fonction ne dépend que de ses paramètres.
-// Seuls popupFalaise, popupParking et popupGite servent hors de ce fichier
+// Seuls popupFalaise et popupParking servent hors de ce fichier
 // (marqueurs.js). L'histogramme et le détail des voies, chargés à la demande,
 // vivent dans histogramme.js et detail-voies.js.
 
@@ -9,7 +9,7 @@ import { escapeHtml, urlSure } from './utils.js';
 import { secteurDistinct } from './donnees.js';
 import { construireCoinInfos } from './rose-des-vents.js';
 import { lienItineraire, boutonGps, construireActionsSecondaires } from './liens-acces.js';
-import { col, champBloc, colonneHauteur, champParkingAssocie, champLiensFalaises, libelleRoche, styleGrimpe } from './champs-fiche.js';
+import { col, colonneHauteur, champParkingAssocie, champLiensFalaises, libelleRoche, styleGrimpe } from './champs-fiche.js';
 
 // Poignée de la fiche mobile, commune aux trois popups. <poignee-fiche>
 // (poignee-fiche.js) lui ajoute le repli ; sans lui, c'est un <button> natif.
@@ -161,8 +161,6 @@ export function popupFalaise(p, lat, lon, cle) {
 
 export function popupParking(p, lat, lon, parkingInfos, cle) {
   const rows = [];
-  if (p.trajet_gite_min) rows.push(champBloc('Trajet depuis le gîte', `${p.trajet_gite_min} min en voiture`));
-
   const info = parkingInfos.get(p.nom);
   if (info && info.falaises.length) {
     rows.push(champLiensFalaises(info.falaises));
@@ -176,19 +174,6 @@ export function popupParking(p, lat, lon, parkingInfos, cle) {
       ${site ? `<span class="badge-site">${escapeHtml(site)}</span>` : ''}
       <h3>${escapeHtml(p.nom)}</h3>
       <div class="fiche-infos">${rows.join('')}</div>
-      <div class="actions">
-        <a class="btn-primary" href="${lienItineraire(lat, lon, p.nom)}" target="_blank" rel="noopener">Itinéraire</a>
-        ${boutonGps(lat, lon)}
-      </div>
-    </div>`;
-}
-
-export function popupGite(p, lat, lon, cle) {
-  return `
-    <div class="popup" data-cle="${escapeHtml(cle)}">
-      ${POIGNEE_FICHE}
-      <span class="cat-tag gite">Gîte</span>
-      <h3>${escapeHtml(p.nom)}</h3>
       <div class="actions">
         <a class="btn-primary" href="${lienItineraire(lat, lon, p.nom)}" target="_blank" rel="noopener">Itinéraire</a>
         ${boutonGps(lat, lon)}

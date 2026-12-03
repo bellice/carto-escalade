@@ -1,9 +1,9 @@
-// marqueurs.js — création des marqueurs MapLibre (falaise/parking/gîte) :
+// marqueurs.js — création des marqueurs MapLibre (falaise/parking) :
 // DOM, accessibilité, popup attachée, gestion d'ouverture/fermeture.
 
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
 import { cleFalaise, libelleFalaise, secteurDistinct, categoriserEnsoleillement, deriverStyles } from './donnees.js';
-import { popupFalaise, popupParking, popupGite } from './popups.js';
+import { popupFalaise, popupParking } from './popups.js';
 import { construireHistogramme } from './histogramme.js';
 import { construireDetailVoies } from './detail-voies.js';
 import { reinitialiserPadding, margeAvantPopup, estPointVisible, dureeAnimation } from './carte-utils.js';
@@ -253,7 +253,7 @@ export function addMarker(map, feature, parkingInfos, maxima, enSurbrillance, on
   }
 
   // PIÈGE : MapLibre réécrit style.transform de "el" à chaque repositionnement.
-  // Tout style visuel qui dépend d'un transform (rotation du losange gîte) doit
+  // Tout style visuel qui dépend d'un transform doit
   // donc vivre sur "visuel", jamais ici.
   const el = document.createElement('div');
   el.className = 'marqueur marqueur-' + cat;
@@ -264,25 +264,21 @@ export function addMarker(map, feature, parkingInfos, maxima, enSurbrillance, on
   el.setAttribute('role', 'button');
   el.setAttribute('tabindex', '0');
   const etiquette = cat === 'falaise' ? `Falaise : ${libelleFalaise(p)}`
-    : cat === 'parking' ? `Parking : ${p.nom}`
-    : `Gîte : ${p.nom}`;
+    : `Parking : ${p.nom}`;
   el.setAttribute('aria-label', etiquette);
 
   const visuel = document.createElement('div');
   visuel.className = 'marqueur-visuel';
   el.appendChild(visuel);
 
-  // Taille, forme et couleur : voir .marqueur-parking / .marqueur-hebergement
+  // Taille, forme et couleur : voir .marqueur-parking
   // dans assets/css/. Le « P » distingue le carré parking des carrés de
   // l'histogramme (« 1 carré = 1 voie »), tout en restant du texte.
   if (cat === 'parking') visuel.textContent = 'P';
   // Pas de branche "falaise" ici : retour anticipé plus haut, cat ne vaut plus
-  // que "parking" ou "hebergement".
+  // que "parking".
 
-  const popupHtml =
-    cat === 'falaise' ? popupFalaise(p, lat, lon, cle) :
-    cat === 'parking' ? popupParking(p, lat, lon, parkingInfos, cle) :
-    popupGite(p, lat, lon, cle);
+  const popupHtml = popupParking(p, lat, lon, parkingInfos, cle);
 
   // closeOnClick:false — la fermeture au clic carte est reprise par navigation.js :
   // sur desktop, une popup parking peut se superposer au panneau falaise, et
@@ -322,15 +318,13 @@ export function addMarker(map, feature, parkingInfos, maxima, enSurbrillance, on
     if (cat === 'falaise') {
       if (onSelectionFalaise) onSelectionFalaise(cle);
       enSurbrillance([cle, ...parkingAssocie]);
-    } else if (cat === 'parking') {
+    } else {
       const info = parkingInfos.get(p.nom);
       enSurbrillance([cle, ...(info ? info.falaises.map(f => f.cle) : [])]);
-    } else {
-      enSurbrillance([cle]);
     }
 
     // Sans effet ici en pratique ([data-route] n'existe que dans popupFalaise,
-    // et cat vaut forcément parking/hebergement) : gardé au cas où.
+    // et cat vaut forcément parking) : gardé au cas où.
     chargerDetailVoies(elPopupOuverture, urlRoute);
   });
   popup.on('close', () => {

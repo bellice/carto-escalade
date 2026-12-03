@@ -37,7 +37,7 @@ const CONFORT_DESKTOP = 70;
 
 // Marge desktop de base : le panneau GAUCHE (recherche+légende) est
 // PERMANENT — sa largeur est donc réservée pour TOUT cadrage desktop, y
-// compris vers un parking/gîte (pas seulement une falaise) : sans ça, un
+// compris vers un parking (pas seulement une falaise) : sans ça, un
 // marqueur pourrait finir caché dessous. Le panneau DROIT (fiche falaise),
 // lui, reste CONTEXTUEL — sa largeur n'est réservée qu'à l'ouverture d'une
 // fiche (voir margeAvantPopup(pourFalaiseDesktop) ci-dessous), pas en
@@ -64,7 +64,7 @@ function margeDesktop() {
 // - Desktop : margeDesktop() (panneau gauche réservé), PLUS la largeur du
 //   panneau droit ajoutée au right si pourFalaiseDesktop=true — c'est-à-dire
 //   quand cette fiche va être une FALAISE (elle seule ouvre le panneau
-//   droit ; parking/gîte restent en popup flottante classique, aucune
+//   droit ; parking restent en popup flottante classique, aucune
 //   réservation supplémentaire nécessaire pour eux).
 export function margeAvantPopup(pourFalaiseDesktop = false) {
   if (estDesktop()) {

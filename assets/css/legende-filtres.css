@@ -127,10 +127,6 @@
   /* Les listes De / à : voir adaptations.css, la règle de base y est posée plus
      tard et gagnerait sur un min-height écrit ici. */
   .btn-reinitialiser-filtres { min-height: 44px; padding-inline: 14px; }
-  /* Curseur de trajet : 254x16 mesuré. La piste reste fine (le navigateur la
-     centre dans la boite), seule la zone attrapable grandit — c'est elle
-     qu'on vise en glissant le pouce. */
-  #filtre-temps { min-height: 44px; }
   /* Pastille de filtre (.case-ensoleillement) : zone tactile de 44px, largeur
      comprise — l'input la recouvre entièrement, le libellé entier se tape. */
   .case-ensoleillement { min-width: 44px; padding-inline: 14px; }
@@ -240,7 +236,7 @@
      mobile testées (844 et 568), 100vh-160 dépasse déjà 360px, donc c'est
      le 360 fixe qui tranchait, pas la hauteur de l'écran — repéré au test :
      "Non" (dernière case) rendu à moitié, sous la coupure. Tout ouvert
-     (Ensoleillement + Depuis le gîte + leur note), le contenu mesure 463px ;
+     (Ensoleillement + sa note), le contenu mesurait 463px avec le filtre de trajet, depuis retiré ;
      500 laisse de la marge sans jamais s'approcher de la barre de recherche
      (54-93px en haut, donc large place au-dessus d'une légende ancrée en
      bas). Le terme en 100vh reste : sur un écran vraiment petit, il reprend
@@ -360,7 +356,7 @@
 /* Titre "Nombre de voies" côté Carte (.legende-cercles) : sert de titre aux
    cercles proportionnels rendus juste en dessous (#legende-falaises) — placé
    au-dessus d'eux dans le HTML. La bordure du haut le sépare des catégories
-   (Falaises/Parkings/Gîte), le margin-bottom laisse un peu d'air avant les
+   (Falaises/Parkings), le margin-bottom laisse un peu d'air avant les
    cercles de référence.
    Côté Filtres, "Type de voie" est un groupe de pastilles à choix multiples
    (.legende-ensoleillement), comme Style. */
@@ -425,123 +421,24 @@
 /* Même apparence que .btn-epuree (boîte, bordure, police) — toujours
    présent, jamais hidden : un bouton qui apparaît/disparaît au fil des
    coches aurait décalé tout ce qui suit (les cases, le curseur) à chaque
-   clic. Se grise à la place quand Ensoleillement et Depuis le gîte sont
-   tous deux à leur état neutre — rien à réinitialiser — même convention que
+   clic. Se grise à la place quand tous les filtres sont
+   à leur état neutre — rien à réinitialiser — même convention que
    "Voir" dans le champ de recherche (.recherche button:disabled). */
 .btn-reinitialiser-filtres {
   align-self: flex-start;
   padding: 4px 10px;
+  /* Une action, pas un choix : avec le seul gap de 8px du conteneur, elle se
+     lisait comme une pastille de plus sous la dernière rangée. */
+  margin-top: 12px;
 }
 .btn-reinitialiser-filtres:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* Filtre "Depuis le gîte" — slider à un seul seuil (voir filtres.js) : montre
-   tout par défaut (poignée au maximum), glisser vers la gauche resserre
-   progressivement aux falaises les plus proches. Label+valeur sur une ligne
-   (comme .info-ligne des popups : libellé à gauche, valeur à droite), le
-   slider sur sa propre ligne pleine largeur en dessous — repéré après test :
-   les trois sur une seule ligne (1er jet) laissaient le slider bien trop
-   étroit pour rester maniable, le texte (surtout la précision "en voiture")
-   lui volant l'essentiel de la largeur disponible. */
-.legende-temps {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  border-top: 1px solid var(--stone-dark);
-  padding-top: 8px;
-  font-size: var(--fs-base);
-}
-/* display:flex ci-dessus l'emporterait sur le style natif de [hidden]
-   (spécificité plus forte) sans cette règle — même piège déjà couvert pour
-   .legende-contenu[hidden] un peu plus haut dans ce fichier. */
-.legende-temps[hidden] { display: none; }
-.legende-temps-ligne1 {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
-/* Même emphase que .legende-figure-label/.legende-ensoleillement-label
-   (titre plus gras que sa valeur) — mais reste sur sa ligne avec
-   .filtre-temps-valeur juste à côté (pas de flex-basis:100% ici) : ce
-   libellé porte sa valeur en direct ("≤ 120 min"), contrairement aux
-   trois autres, qui introduisent des contrôles séparés en dessous. */
-.legende-temps-ligne1 label {
-  font-weight: 600;
-}
-.legende-temps input[type="range"] {
-  width: 100%;
-  /* La feuille de style du navigateur pose margin:2px sur input[type=range].
-     Avec width:100% ça déborde du conteneur de 2px de chaque côté — assez
-     pour déclencher une barre de défilement horizontale sur toute la
-     légende. box-sizing:border-box ne rattrape pas les marges. */
-  margin: 0;
-  /* Dessiné par la feuille de style plutôt que par le navigateur : WebKit ne
-     tient pas compte d'accent-color pour un curseur et peint un pouce blanc sur
-     fond blanc (1,04:1 contre --paper), Chromium une piste restante à 2:1.
-     Pouce --forest (9,33:1), piste bordée de --muted (8,03:1), partie réglée
-     en --forest. --part (0 à 1) est posée par filtres.js, car seul Firefox
-     offre un pseudo-élément pour la partie remplie. */
-  --pouce: 28px;
-  --piste: 8px;
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  height: var(--pouce);
-}
-.legende-temps input[type="range"]::-webkit-slider-runnable-track {
-  box-sizing: border-box;
-  height: var(--piste);
-  border: 1px solid var(--muted);
-  border-radius: var(--piste);
-  background:
-    linear-gradient(var(--forest), var(--forest)) 0 0 / calc(var(--pouce) / 2 + (100% - var(--pouce)) * var(--part, 1)) 100% no-repeat,
-    var(--stone);
-}
-.legende-temps input[type="range"]::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  box-sizing: border-box;
-  width: var(--pouce);
-  height: var(--pouce);
-  margin-top: calc((var(--piste) - var(--pouce)) / 2);
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--forest);
-}
-.legende-temps input[type="range"]::-moz-range-track {
-  box-sizing: border-box;
-  height: var(--piste);
-  border: 1px solid var(--muted);
-  border-radius: var(--piste);
-  background: var(--stone);
-}
-.legende-temps input[type="range"]::-moz-range-progress {
-  height: calc(var(--piste) - 2px);
-  border-radius: var(--piste);
-  background: var(--forest);
-}
-.legende-temps input[type="range"]::-moz-range-thumb {
-  box-sizing: border-box;
-  width: var(--pouce);
-  height: var(--pouce);
-  border: 2px solid var(--paper);
-  border-radius: 50%;
-  background: var(--forest);
-}
-.filtre-temps-valeur {
-  flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  white-space: nowrap;
-}
-
 /* Filtre "Ensoleillement" (configurerFiltreEnsoleillement, filtres.js) : même
-   voix typographique et même séparateur que .legende-temps, chacun sa
-   propre section depuis le retrait du repli commun qui les enveloppait.
+   voix typographique et même séparateur que les autres filtres, chacun sa
+   propre section.
    Les filtres à choix multiples (Type de voie, Style, Ensoleillement) sont
    des pastilles : un vrai <input type="checkbox"> les porte (clavier,
    lecteur d'écran, état coché), mais il est invisible et recouvre la
@@ -629,8 +526,3 @@
    taille réduite, cohérent avec le vrai marqueur parking sur la carte (voir
    addMarker, marqueurs.js) — la légende doit montrer la même forme. */
 .dot.parking { background: var(--teal); border-radius: var(--radius-sm); }
-.dot.gite {
-  border-radius: 0;
-  background: var(--ink);
-  transform: rotate(45deg);
-}

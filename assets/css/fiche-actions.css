@@ -74,7 +74,7 @@
    gap:8px que fournissait avant .actions en display:flex — collés l'un à
    l'autre sans cette marge (repéré en test réel : "trop collé" entre la
    liste de parkings et le bouton Itinéraire). Ciblé sur .fiche-groupe-suivant
-   uniquement : popupParking/popupGite gardent Itinéraire+GPS dans .actions,
+   uniquement : popupParking garde Itinéraire+GPS dans .actions,
    dont le gap flex reste inchangé, pas concerné par cette règle. */
 .popup .fiche-groupe-suivant .btn-primary,
 .popup .fiche-groupe-suivant .gps-copie {

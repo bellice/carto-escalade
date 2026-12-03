@@ -16,8 +16,7 @@ pas à une couverture théorique. Les trois plus coûteuses :
 
 | Régression | Ce qui s'est passé | Test qui la rattrape |
 |---|---|---|
-| Curseur « trajet depuis le gîte » disparu | `build_db.py` recrée la base et vide `parking_hebergement_trajet`, alimenté uniquement par l'API IGN. `trajet_gite_min` repasse à `null`, le curseur se masque tout seul. | `statique` : parkings sans trajet · `parcours` : curseur proposé |
-| Carte entièrement vide hors ligne | Un module ajouté sans être inscrit au `PRECACHE` du service worker : son import échoue au premier chargement hors ligne et fait tomber tout le graphe. | `statique` : modules dans PRECACHE · `parcours` : rechargement hors ligne |
+| Carte entièrement vide hors ligne | Un module ajouté sans être inscrit à `PRECACHE_CARTE` dans `sw.js` : son import échoue au premier chargement hors ligne et fait tomber tout le graphe. | `statique` : modules dans PRECACHE, coquilles de l'accueil et des pages carte · `parcours` : rechargement hors ligne |
 | Détail des voies mort jusqu'au rechargement | Une promesse rejetée restait en cache : un seul raté réseau condamnait tout un site, même après retour de la connexion. | `parcours` : échec puis rattrapage |
 
 ## Ce que couvre chaque niveau
@@ -37,7 +36,7 @@ injection via des données piégées. Un fichier par thème :
 | Fichier | Contenu |
 |---|---|
 | `carte` | chargement de la carte, lieux publiés, légende, attribution OpenStreetMap |
-| `filtres` | gîte, pratique, type de voie, cotation, épurer, recherche |
+| `filtres` | pratique, type de voie, cotation, épurer, recherche |
 | `mobile` | affichage mobile, cibles tactiles |
 | `navigation` | fiches falaise, navigation directe, liens d'accès |
 | `navigation-historique-bureau`, `navigation-historique-mobile` | l'URL suit la fiche (`?falaise=<slug>`) |

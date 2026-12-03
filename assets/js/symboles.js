@@ -96,7 +96,6 @@ export function couleurFalaisePourMode(mode) {
 //    puissance dans les expressions de style)
 //  - valeur : pour l'ordre de dessin et la légende
 //  - recherche : texte bas-de-casse pour le filtre de recherche
-//  - tempsGite : null si inconnu (filtre "Depuis le gîte")
 //  - ensoleillement / styles / nbDansFourchette : lus par les filtres du même nom
 //    (map.setFilter dans carte.js), pas par ce fichier
 // Triées par valeur DÉCROISSANTE : le plus petit est peint en dernier (dessus),
@@ -119,7 +118,6 @@ export function construireSourceFalaises(entries, mode, maxima, epuree, pratique
         // loin (3.5px) : ici on reste zoomé, plus de place à l'écran.
         r: epuree ? RAYON_MIN : calculerRayon(valeur, maxima.total),
         recherche: entree.recherche,
-        tempsGite: entree.tempsGite ?? null,
         // Lus par les filtres "Ensoleillement" et "Cotation des voies"
         // (map.setFilter dans visibilite.js), pas par ce fichier. La cotation
         // agit aussi sur "valeur" (voir valeurSelection).
@@ -139,6 +137,8 @@ export function construireSourceFalaises(entries, mode, maxima, epuree, pratique
   return { type: 'FeatureCollection', features };
 }
 
+const NOTE_ZOOM = 'Zoomez pour voir la taille proportionnelle';
+
 // Mini-légende à cercles de référence (min / médiane / max de la grandeur
 // affichée — 3 repères, pas 2, pour pouvoir interpoler une valeur intermédiaire
 // à l'œil), convention standard pour une carte à symboles proportionnels.
@@ -146,7 +146,7 @@ export function construireSourceFalaises(entries, mode, maxima, epuree, pratique
 // pour les marqueurs réels : sinon le repère "1" ne correspondrait pas à la
 // taille qu'aurait une vraie falaise à 1 voie sur la carte.
 export function construireLegendeFalaises(max, median, remplissage, raisonSansTaille, echelle) {
-  // Pastille des secteurs (à côté de Parkings/Gîte dans .legende-cats),
+  // Pastille des secteurs (à côté de Parkings dans .legende-cats),
   // couleur du mode "Cercles" actif.
   // « Secteurs » et non « Falaises » : un point de la carte est un couple
   // site+secteur (111 points pour 37 noms de falaise en Drôme, 60 pour 10 en
@@ -163,8 +163,12 @@ export function construireLegendeFalaises(max, median, remplissage, raisonSansTa
   // le mode "zoom", pas le mode "épurée" (bouton enclenché) — dire "zoomez"
   // dans ce cas serait trompeur.
   if (raisonSansTaille === 'zoom') {
-    conteneur.innerHTML = `
-      <span class="legende-note">Zoomez pour voir la taille proportionnelle</span>`;
+    // Déjà dans le HTML au chargement : le remplacer créerait un nouvel
+    // élément, repeint plus tard (voir gabarit-carte.html, LCP).
+    const note = conteneur.firstElementChild;
+    if (conteneur.childElementCount === 1 && note.classList.contains('legende-note')
+      && note.textContent === NOTE_ZOOM) return;
+    conteneur.innerHTML = `<span class="legende-note">${NOTE_ZOOM}</span>`;
     return;
   }
   if (raisonSansTaille === 'epuree') {

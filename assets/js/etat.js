@@ -29,7 +29,7 @@ export const etat = {
   couleurEloigne: '', // token CSS --clay, lu une fois au démarrage
 
   // { marker, cat, nom, secteur, cle, recherche, parkingAssocie, nbVoies,
-  //   nbGrandeVoie, nbCouenne, tempsGite }
+  //   nbGrandeVoie, nbCouenne }
   entries: [],
   index: new Map(), // cle -> entrée, pour naviguer vers un marqueur lié
   entriesParSecteur: new Map(), // secteur -> falaises, pour l'anti-collision
@@ -68,10 +68,6 @@ export const etat = {
 
   filtres: {
     recherche: '',
-    // Infinity = pas de filtre. tempsGitePlafond est la référence « aucun
-    // filtre actif » (voir configurerFiltreTemps).
-    tempsMaxGite: Infinity,
-    tempsGitePlafond: Infinity,
     // Catégories cochées (matin, apres-midi, journee, nord), vide = pas de
     // filtre. Plusieurs cases se combinent en OU, chacune par correspondance
     // exacte : cocher Matin + Après-midi ne suppose pas Journée.

@@ -26,23 +26,13 @@ export function colonneHauteur(p) {
   return { label: (p.nb_gv || 0) > 0 ? 'Paroi' : 'Hauteur', valeur: `${m} m` };
 }
 
-// Variante "bloc" (voir .info-bloc) : libellé sur sa propre ligne, valeur en
-// pleine largeur en dessous — pour une valeur à donner en évidence (ex. le
-// temps de trajet "71 min en voiture" dans la popup parking) plutôt que
-// serrée à droite d'un libellé.
-export function champBloc(label, valeur) {
-  return `<div class="info-bloc"><span class="info-label">${label}</span><span class="info-valeur">${escapeHtml(String(valeur))}</span></div>`;
-}
-
 // Mini-colonne d'info (Roche / Voies, fiche falaise) : label en petite
 // majuscule au-dessus de la valeur (voir .fiche-infos-cols/.col).
 export function col(label, valeur) {
   return `<div class="col"><span class="col-label">${label}</span><span class="col-valeur">${escapeHtml(String(valeur))}</span></div>`;
 }
 
-// « min à pied » et non « min » : approche_min est un temps de MARCHE, à ne
-// pas confondre avec trajet_gite_min, en voiture — les deux se ressemblent
-// d'un coup d'œil sans ce qualificatif.
+// « min à pied » et non « min » : approche_min est un temps de marche.
 export function champParkingAssocie(noms, approches) {
   // Chaque parking est une LIGNE cliquable avec son temps d'approche — modèle
   // uniforme entre 1 et N parkings : [P] Parking [n] · X min à pied. La ligne

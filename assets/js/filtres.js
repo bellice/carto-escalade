@@ -1,5 +1,5 @@
 // filtres.js — réglages de la légende : pratique, type de voie, cotation,
-// ensoleillement, temps depuis le gîte, remise à zéro.
+// ensoleillement, remise à zéro.
 
 import { JETON_URL_STYLE, etat, filtreCotationActif } from './etat.js';
 import {
@@ -12,9 +12,6 @@ import {
 import { escapeHtml } from './utils.js';
 import { definirSelectionVoies } from './marqueurs.js';
 
-const filtreTemps = document.getElementById('filtre-temps');
-const filtreTempsValeur = document.getElementById('filtre-temps-valeur');
-const legendeTemps = document.getElementById('legende-temps');
 const legendeEnsoleillement = document.getElementById('legende-ensoleillement');
 const legendeStyle = document.getElementById('legende-style');
 const btnReinitialiserFiltres = document.getElementById('reinitialiser-filtres');
@@ -24,32 +21,8 @@ const btnEpuree = document.querySelector('.btn-epuree');
 const selectCotationMin = document.getElementById('cotation-min');
 const selectCotationMax = document.getElementById('cotation-max');
 
-// Part du curseur « Depuis le gîte » déjà réglée (0 à 1), lue par la feuille de
-// style pour colorer la piste : voir legende-filtres.css.
-function poserPartCurseurTemps() {
-  const min = Number(filtreTemps.min);
-  const max = Number(filtreTemps.max);
-  filtreTemps.style.setProperty('--part', String(max > min ? (Number(filtreTemps.value) - min) / (max - min) : 1));
-}
-
-// Remet le seuil "Depuis le gîte" à son plafond (= aucune falaise
-// exclue) — utilisé par "Tout voir" et par allerVers() quand la cible
-// d'une navigation serait autrement masquée par ce filtre.
-export function reinitialiserFiltreTemps() {
-  etat.filtres.tempsMaxGite = etat.filtres.tempsGitePlafond;
-  if (filtreTemps) {
-    filtreTemps.value = String(etat.filtres.tempsGitePlafond);
-    poserPartCurseurTemps();
-  }
-  if (filtreTempsValeur && Number.isFinite(etat.filtres.tempsGitePlafond)) {
-    filtreTempsValeur.textContent = `≤ ${etat.filtres.tempsGitePlafond} min`;
-  }
-  rafraichirBoutonReinitialiserFiltres();
-}
-
-// Remet le filtre "Ensoleillement" à "Peu importe" — même usage que
-// reinitialiserFiltreTemps ("Tout voir" et allerVers quand la cible serait
-// masquée par le filtre courant).
+// Remet le filtre "Ensoleillement" à "Peu importe" ("Tout voir" et allerVers
+// quand la cible serait masquée par le filtre courant).
 export function reinitialiserFiltreEnsoleillement() {
   etat.filtres.ensoleillement = [];
   if (!legendeEnsoleillement) return;
@@ -89,8 +62,7 @@ function synchroniserUrlStyle() {
 }
 
 // Remet la fourchette de cotation à l'amplitude complète (= aucune falaise
-// exclue) — même usage que reinitialiserFiltreTemps : "Tout voir",
-// "Réinitialiser", et allerVers quand la cible serait masquée par la
+// exclue) — usages : "Tout voir", "Réinitialiser", et allerVers quand la cible serait masquée par la
 // fourchette courante. No-op si cette sortie n'a pas de cotation.
 export function reinitialiserFiltreCotation() {
   if (!Number.isFinite(etat.filtres.cotationPlancher)) return;
@@ -116,7 +88,7 @@ export function reinitialiserFiltreCotation() {
 // Recherche exclue : "Tout voir" la traite déjà séparément, et elle ne
 // "reste" jamais active de la même façon (elle se vide au moindre clic
 // ailleurs). Appelé après chaque changement d'un de ces filtres —
-// reinitialiserFiltreTemps/reinitialiserFiltreEnsoleillement/
+// reinitialiserFiltreEnsoleillement/
 // reinitialiserFiltreCotation/definirModeFigure/appliquerFiltreCotation
 // (elles-mêmes appelées aussi par "Tout voir" et allerVers) — pour que le
 // bouton se regrise avec eux. Même décompte affiché sur le bouton "Filtres"
@@ -124,7 +96,6 @@ export function reinitialiserFiltreCotation() {
 function rafraichirBoutonReinitialiserFiltres() {
   const nActifs = (etat.filtres.ensoleillement.length > 0 ? 1 : 0)
     + (etat.filtres.pratique !== 'tous' ? 1 : 0)
-    + (etat.filtres.tempsMaxGite < etat.filtres.tempsGitePlafond ? 1 : 0)
     + (etat.modeFigureActuel !== 'aucun' ? 1 : 0)
     + (filtreCotationActif() ? 1 : 0);
   if (btnReinitialiserFiltres) btnReinitialiserFiltres.disabled = nActifs === 0;
@@ -135,7 +106,7 @@ function rafraichirBoutonReinitialiserFiltres() {
 }
 
 // Un seul bouton pour tout ce qui masque une falaise (Ensoleillement,
-// Depuis le gîte, Type de voie ET Cotation des voies — choisir "Couenne" ou
+// Type de voie ET Cotation des voies — choisir "Couenne" ou
 // resserrer une fourchette filtre tout autant que cocher "Matin", voir
 // estFalaiseVideDansMode et compterDansFourchette dans donnees.js) : plus
 // rapide que défaire chaque réglage un par un. Recherche exclue : "Tout
@@ -143,7 +114,6 @@ function rafraichirBoutonReinitialiserFiltres() {
 export function configurerReinitialisationFiltres() {
   if (!btnReinitialiserFiltres) return;
   btnReinitialiserFiltres.addEventListener('click', () => {
-    reinitialiserFiltreTemps();
     reinitialiserFiltreEnsoleillement();
     reinitialiserFiltreStyle();
     reinitialiserFiltreCotation();
@@ -184,7 +154,7 @@ export function definirModeFigure(nouveauMode, synchroniserCases = true) {
 
 // Retire de la légende ce que CETTE sortie ne contient pas : un réglage qui
 // ne peut rien changer vaut moins que pas de réglage du tout.
-export function ajusterLegendeAuxDonnees(geojson) {
+export function ajusterLegendeAuxDonnees() {
   // Les modes "Couenne"/"Grande voie" n'ont de sens que si au moins une
   // falaise a des voies typées. Relit les "entries" déjà construites
   // (nbGrandeVoie/nbCouenne précalculés à la génération, voir
@@ -196,48 +166,6 @@ export function ajusterLegendeAuxDonnees(geojson) {
     const typeVoie = document.getElementById('legende-type-voie');
     if (typeVoie) typeVoie.remove();
   }
-
-  // La clé "Gîte" de la légende n'a de sens que si la sortie en a un.
-  const aGite = geojson.features.some(f => f.properties.categorie === 'hebergement');
-  if (!aGite) {
-    const legendeGite = document.getElementById('legende-gite');
-    if (legendeGite) legendeGite.remove();
-  }
-}
-
-// Filtre "Depuis le gîte" : masqué par défaut (voir HTML, attribut hidden)
-// tant qu'on n'a pas confirmé qu'au moins une falaise a un temps calculable
-// — un slider sans borne réelle n'aurait rien à montrer. Bornes au multiple
-// de 5, pour un pas net plutôt que des valeurs à la minute près.
-export function configurerFiltreTemps(tempsDepuisGite) {
-  const tempsValeurs = Array.from(tempsDepuisGite.values());
-  if (!tempsValeurs.length || !filtreTemps || !filtreTempsValeur || !legendeTemps) return;
-
-  // Les deux bornes arrondissent au-dessus : un plancher arrondi vers le bas
-  // (8 min donne 5) créerait un cran où aucune falaise ne passe. Ainsi la
-  // position la plus basse garde au moins la falaise la plus proche.
-  const plancher = Math.ceil(Math.min(...tempsValeurs) / 5) * 5;
-  const plafond = Math.ceil(Math.max(...tempsValeurs) / 5) * 5;
-  // Tous les trajets dans le même cran de 5 min : le curseur n'offrirait aucun
-  // choix (Pen-Hir, parkings à 4 et 5 min du gîte). Un réglage qui ne peut
-  // rien changer est retiré, comme les modes couenne/grande voie sans voie typée.
-  if (plancher >= plafond) return;
-  etat.filtres.tempsGitePlafond = plafond;
-  etat.filtres.tempsMaxGite = plafond;
-  filtreTemps.min = String(plancher);
-  filtreTemps.max = String(plafond);
-  filtreTemps.step = '5';
-  filtreTemps.value = String(plafond);
-  poserPartCurseurTemps();
-  filtreTempsValeur.textContent = `≤ ${plafond} min`;
-  legendeTemps.hidden = false;
-  filtreTemps.addEventListener('input', () => {
-    poserPartCurseurTemps();
-    etat.filtres.tempsMaxGite = Number(filtreTemps.value);
-    filtreTempsValeur.textContent = `≤ ${filtreTemps.value} min`;
-    rafraichirBoutonReinitialiserFiltres();
-    appliquerFiltresEtSecteurs();
-  });
 }
 
 // Filtre "Pratique" (sportive / trad / artif) : masqué par défaut (voir HTML,

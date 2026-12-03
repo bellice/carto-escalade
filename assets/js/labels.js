@@ -1,5 +1,5 @@
 // labels.js — libellés de site et de secteur affichés sur la carte
-// (marqueurs DOM non-figurés, indépendants des marqueurs falaise/parking/gîte).
+// (marqueurs DOM non-figurés, indépendants des marqueurs falaise/parking).
 
 import * as maplibregl from '../vendor/maplibre/maplibre-gl.mjs';
 import { secteurDistinct, cleFalaise, libelleFalaise } from './donnees.js';
@@ -30,7 +30,7 @@ function construireGeojsonSites(geojson) {
 // marqueurs/popups DOM (le canvas WebGL est une seule surface en dessous de
 // la superposition DOM, par construction) — le texte disparaissait donc
 // derrière un figuré ponctuel dès qu'il le chevauchait. En DOM, on récupère
-// l'empilement standard : ajoutés après les marqueurs falaise/parking/gîte
+// l'empilement standard : ajoutés après les marqueurs falaise/parking
 // (voir l'appel dans navigation.js), ils passent naturellement au-dessus.
 // nbVoies sert de priorité d'affichage (voir appliquerAntiCollisionSites
 // dans carte.js) : en cas de conflit à l'écran, le site le plus fourni

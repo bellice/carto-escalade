@@ -231,67 +231,6 @@ describe('Cibles tactiles : 44 px partout, fiches comprises', () => {
   }
 });
 
-// Curseur « Trajet depuis le gîte » : un contrôle natif dont le rendu change
-// d'un moteur à l'autre. Mesuré dans les PIXELS d'une capture, pas dans le
-// CSS : WebKit peignait un pouce blanc (1,04:1 contre --paper) et une piste
-// restante à 1,43:1, Chromium une piste restante à 2:1.
-describe('Curseur de trajet : pouce et piste visibles', () => {
-  for (const nom of Object.keys(MOTEURS)) {
-    test(`${nom} : pouce et piste restante se détachent du panneau`, { timeout: 120000 }, async (t) => {
-      if (!navigateurs[nom]) return t.skip(`${nom} indisponible sur cette machine`);
-      const { contexte, page } = await ouvrir(nom);
-      try {
-        await page.click('#btn-vue-filtres');
-        await page.waitForSelector('#legende-temps:not([hidden])', { timeout: 10000 });
-        // À mi-course : une partie réglée à gauche, une piste restante à droite.
-        await page.evaluate(() => {
-          const r = document.querySelector('#filtre-temps');
-          r.value = String(Math.round((Number(r.min) + Number(r.max)) / 2 / 5) * 5);
-          r.dispatchEvent(new Event('input', { bubbles: true }));
-        });
-        await page.waitForTimeout(300);
-        const curseur = page.locator('#filtre-temps');
-        const png = (await curseur.screenshot()).toString('base64');
-        const part = Number(await curseur.evaluate((r) => getComputedStyle(r).getPropertyValue('--part')));
-        const pouce = await curseur.evaluate((r) => parseFloat(getComputedStyle(r).getPropertyValue('--pouce')));
-
-        // Le PNG est décodé par un navigateur (page vierge), pas par un décodeur écrit ici.
-        const lire = await contexte.newPage();
-        const mesure = await lire.evaluate(async ([b64, p, d]) => {
-          const img = new Image();
-          img.src = `data:image/png;base64,${b64}`;
-          await img.decode();
-          const cv = document.createElement('canvas');
-          cv.width = img.width; cv.height = img.height;
-          const ctx = cv.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          const lum = ([r, g, b]) => {
-            const [x, y, z] = [r, g, b].map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
-            return 0.2126 * x + 0.7152 * y + 0.0722 * z;
-          };
-          const papier = [251, 250, 246];
-          const rapport = (c) => { const [a, b] = [lum(c), lum(papier)]; return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); };
-          const pixel = (x, y) => Array.from(ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data).slice(0, 3);
-          const cy = img.height / 2;
-          const cx = d / 2 + (img.width - d) * p;
-          // Au-dessus de la piste (8 px) et dans le disque du pouce (rayon d/2) : rien d'autre que le pouce.
-          const pouce = rapport(pixel(cx, cy - 10));
-          // Piste restante : le pixel le plus contrasté d'une colonne à droite du pouce.
-          const x = Math.min(img.width - 6, cx + d / 2 + 30);
-          let piste = 0;
-          for (let y = cy - 6; y <= cy + 6; y += 1) piste = Math.max(piste, rapport(pixel(x, y)));
-          return { pouce, piste };
-        }, [png, part, pouce]);
-
-        assert.ok(mesure.pouce >= 3, `${nom} : pouce du curseur ${mesure.pouce.toFixed(2)}:1 contre le panneau, seuil 3:1`);
-        assert.ok(mesure.piste >= 3, `${nom} : piste restante ${mesure.piste.toFixed(2)}:1 contre le panneau, seuil 3:1`);
-      } finally {
-        await contexte.close();
-      }
-    });
-  }
-});
-
 // Repère couenne / grande voie du détail des voies : l'ocre fait 3,08:1 sur
 // --paper et 2,88:1 sur une ligne zébrée. Mesuré dans les pixels, sur une ligne
 // zébrée et sur une ligne qui ne l'est pas : le repère est la seule marque du

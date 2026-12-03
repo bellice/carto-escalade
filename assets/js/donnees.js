@@ -106,48 +106,6 @@ export function indexerParkingInfos(geojson) {
 // voies_sportives dans le fichier web principal (chargé à la demande dans
 // les popups, voir marqueurs.js) — c'était ~70% du poids du geojson.
 
-// Temps de trajet EN VOITURE gîte -> parking, par le meilleur parking
-// associé à chaque falaise (trajet_gite_min, sur la feature parking) —
-// délibérément SANS l'approche à pied (approche_min, sur la falaise) :
-// mélanger les deux donnait un chiffre composite qui ne correspondait plus à
-// rien de précis (deux falaises servies par le même parking, mais à 5 min et
-// 45 min de marche l'une de l'autre, se retrouvaient avec des temps
-// "depuis le gîte" différents alors que le trajet routier réel est
-// identique) — et surtout, plus la même grandeur que "Depuis le gîte" déjà
-// affiché sur le popup parking (en voiture, seul). Un seul sens pour "depuis
-// le gîte" dans toute l'app. L'approche à pied reste visible séparément,
-// propre à chaque falaise (voir champ "Approche", popups.js) — pas perdue,
-// juste hors de ce filtre. Minimum sur tous les parkings associés (un
-// grimpeur choisirait le plus rapide, pas une moyenne). null si aucun
-// parking associé n'a de trajet_gite_min renseigné — utilisé par le filtre
-// "Depuis le gîte" (filtres.js) pour masquer les falaises trop éloignées, une
-// falaise sans temps calculable reste affichée par défaut (on ne peut pas
-// prouver qu'elle est hors plage).
-export function calculerTempsDepuisGite(geojson) {
-  const trajetParParking = new Map();
-  geojson.features.forEach(f => {
-    const p = f.properties;
-    if (p.categorie === 'parking' && p.trajet_gite_min != null) {
-      trajetParParking.set(p.nom, p.trajet_gite_min);
-    }
-  });
-
-  const temps = new Map(); // cleFalaise -> minutes
-  geojson.features.forEach(f => {
-    const p = f.properties;
-    if (p.categorie !== 'falaise') return;
-    const noms = p.parking_associe || [];
-    let meilleur = null;
-    noms.forEach((nom) => {
-      const gite = trajetParParking.get(nom);
-      if (gite == null) return;
-      if (meilleur == null || gite < meilleur) meilleur = gite;
-    });
-    if (meilleur != null) temps.set(cleFalaise(p), meilleur);
-  });
-  return temps;
-}
-
 // Table de référence des sources (voir export_geojson.py, sources_lookup) :
 // une falaise ne porte qu'un topo_id/source_id (texte court), résolu ici en
 // {nom, url, ...} une seule fois au chargement plutôt que de dupliquer ces

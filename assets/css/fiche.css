@@ -136,7 +136,7 @@
    sur toutes les fiches d'un même type, donc sans information, quand le nom
    est l'identité de ce qu'on regarde. La hiérarchie était inversée au profit
    du moins informatif. Le contour garde le codage couleur (clay falaise,
-   teal parking, ink gîte) en lui rendant son rang.
+   teal parking) en lui rendant son rang.
    currentColor pour le filet : une seule déclaration de couleur par
    catégorie ci-dessous, texte et bordure ne peuvent pas diverger. */
 .popup .cat-tag {
@@ -155,7 +155,6 @@
    non les 3:1 d'un aplat. Même arbitrage que .parking-titre plus haut. */
 .cat-tag.falaise { color: var(--clay); }
 .cat-tag.parking { color: var(--teal-dark); }
-.cat-tag.gite { color: var(--ink); }
 
 /* Fiche technique : libellé à gauche, valeur à droite sur la même ligne
    (plutôt qu'un <dl> terme/description empilé verticalement — bien moins
@@ -178,11 +177,11 @@
   font-family: var(--font-mono);
   font-size: var(--fs-sm);
   color: var(--muted);
-  /* Le libellé peut se replier sur deux lignes si nécessaire (ex. "Temps de
-     trajet depuis le gîte" dans une popup parking étroite, max-width 260px) :
+  /* Le libellé peut se replier sur deux lignes si nécessaire (popup parking
+     étroite, max-width 260px) :
      sans min-width:0, un item flex avec flex-shrink:1 ne rétrécit jamais sous
      son contenu texte (min-width:auto) et fait déborder la ligne au lieu de
-     couper — bug réel : la valeur "82 min en voiture" sortait de la fiche. */
+     couper, et la valeur sortait de la fiche. */
   min-width: 0;
   flex-shrink: 1;
 }
@@ -270,21 +269,6 @@
   color: var(--muted);
 }
 
-/* Variante "bloc" d'une ligne d'info (voir champBloc) : libellé au-dessus,
-   valeur en pleine largeur en dessous — la valeur, seule sur sa ligne,
-   ressort plus qu'alignée à droite d'un libellé, sans en faire trop (0.78rem,
-   légèrement au-dessus du libellé — un 0.9rem testé paraissait trop gros). */
-.popup .info-bloc {
-  margin-top: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.popup .info-bloc .info-valeur {
-  font-size: var(--fs-base);
-  font-weight: 600;
-}
-
 /* Histogramme "1 case = 1 voie" par cotation (voir construireHistogramme
    dans histogramme.js — chargé à la demande à l'ouverture de la popup, voir
    marqueurs.js ; remplace un 1er jet en nuage de points sur échelle
@@ -296,6 +280,7 @@
    cohérent avec le reste du site (aucun scroll latéral ailleurs), une
    falaise très dense (ex. plus d'une douzaine de cotations distinctes)
    passe simplement sur plusieurs lignes. */
+.fiche-voies-resume { --case-histo: 12px; } /* cases ET pastilles de légende : une seule taille */
 .voies-histo {
   display: flex;
   flex-wrap: wrap;
@@ -326,15 +311,15 @@
   display: flex;
   flex-flow: row wrap-reverse;
   justify-content: center;
-  width: 26px; /* 2 cases de 12px + 2px de marge (voir .histo-case) */
+  width: calc(2 * var(--case-histo) + 2px);
   gap: 2px;
 }
 .histo-case {
   /* 12px sur desktop (au lieu de 10) : des cibles un peu plus grandes, déjà
      prêtes si on rend les cases cliquables (détail de la voie) — le mobile
      garde ses 13px via la media query ci-dessous. */
-  width: 12px;
-  height: 12px;
+  width: var(--case-histo);
+  height: var(--case-histo);
   border-radius: var(--radius-sm);
   flex-shrink: 0;
 }
@@ -379,8 +364,8 @@
   gap: 4px;
 }
 .histo-swatch {
-  width: 8px;
-  height: 8px;
+  width: var(--case-histo, 8px); /* détail des voies : hors .fiche-voies-resume, reste à 8px */
+  height: var(--case-histo, 8px);
   border-radius: var(--radius-sm);
   display: inline-block;
 }

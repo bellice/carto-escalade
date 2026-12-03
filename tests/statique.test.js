@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { construire, retirerCommentairesJS } from '../outils/construire-site.js';
 import {
   STYLES, deriverStyles, estDuStyle, valeurSelection, estFalaiseVideDansMode, statsSelection,
@@ -183,6 +183,73 @@ describe('Service worker : pré-cache', () => {
     assert.doesNotMatch(sw.replace(/\/\/.*$/gm, ''), /addAll\(\s*PRECACHE\s*\)/,
       'cache.addAll(PRECACHE) annule toute l\'installation au premier fichier absent.');
   });
+
+  // Les fichiers locaux qu'une page charge d'elle-même : feuilles, scripts,
+  // images, et les modules que ces scripts importent (statiquement ou par
+  // import()). noscript.css est exemptée (voir plus haut) ; les icônes
+  // d'écran d'accueil ne sont pas chargées à l'affichage.
+  async function fichiersChargesPar(page) {
+    const dossier = posix.dirname(page);
+    const html = await lire(page);
+    const refs = [...html.matchAll(/(?:href|src)="([^"#?]+\.(?:css|js|mjs|png|svg))"/g)]
+      .map((m) => m[1])
+      .filter((r) => !/^https?:/.test(r) && !r.includes('icones/') && !r.endsWith('noscript.css'))
+      .map((r) => posix.normalize(posix.join(dossier, r)));
+    const modules = new Set();
+    const aVisiter = refs.filter((r) => r.endsWith('.js'));
+    while (aVisiter.length) {
+      const f = aVisiter.pop();
+      if (modules.has(f)) continue;
+      modules.add(f);
+      for (const m of (await lire(f)).matchAll(/(?:from\s+|import\()\s*['"]\.\/([\w-]+\.js)['"]/g)) {
+        aVisiter.push(posix.join(posix.dirname(f), m[1]));
+      }
+    }
+    return new Set([...refs, ...modules].map((f) => `./${f}`));
+  }
+  const liste = (sw, nom) => {
+    const debut = sw.indexOf(`const ${nom} = [`);
+    const fin = sw.indexOf('\n];', debut);
+    if (debut < 0 || fin < 0) return [];
+    return [...sw.slice(debut, fin).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  };
+
+  test('la coquille de l\'accueil contient tout ce que l\'accueil charge, et rien de plus', async () => {
+    const base = liste(await lire('sw.js'), 'PRECACHE_BASE');
+    assert.ok(base.length > 0, 'PRECACHE_BASE introuvable dans sw.js');
+    const charges = [...(await fichiersChargesPar('index.html'))];
+    // La page elle-même et son manifeste s'ajoutent à ce que la page charge.
+    const attendus = new Set([...charges, './', './index.html', './manifest.webmanifest']);
+    assert.deepEqual(charges.filter((f) => !base.includes(f)), [],
+      'Fichiers chargés par l\'accueil et absents de PRECACHE_BASE : l\'accueil ne s\'ouvrirait pas complet hors ligne.');
+    assert.deepEqual(base.filter((f) => !attendus.has(f)), [],
+      'PRECACHE_BASE contient des fichiers que l\'accueil ne charge pas : ils ne doivent être téléchargés qu\'avec un lieu.');
+  });
+
+  test('la coquille des pages carte contient tout ce qu\'un lieu charge, et rien de plus', async () => {
+    const sw = await lire('sw.js');
+    const base = new Set(liste(sw, 'PRECACHE_BASE'));
+    const carte = liste(sw, 'PRECACHE_CARTE');
+    assert.ok(carte.length > 0, 'PRECACHE_CARTE introuvable dans sw.js');
+    const utilises = new Set();
+    for (const lieu of LIEUX) {
+      const charges = [...(await fichiersChargesPar(`lieux/${lieu}/index.html`))];
+      charges.forEach((f) => utilises.add(f));
+      assert.deepEqual(charges.filter((f) => !base.has(f) && !carte.includes(f)), [],
+        `${lieu} : fichiers chargés par la page et absents des coquilles de sw.js : la page ne s'ouvrirait pas complète hors ligne.`);
+    }
+    // Hors de ce que les pages référencent : le worker de MapLibre, que la
+    // bibliothèque demande elle-même, et le style du fond de carte.
+    const inutiles = carte.filter((f) => !utilises.has(f)
+      && !f.includes('maplibre-gl-worker.mjs') && !f.startsWith('https://tiles.openfreemap.org/'));
+    assert.deepEqual(inutiles, [], 'PRECACHE_CARTE contient des fichiers qu\'aucune page carte ne charge.');
+  });
+
+  test('l\'accueil ne met en cache ni MapLibre ni aucun lieu', async () => {
+    const base = liste(await lire('sw.js'), 'PRECACHE_BASE');
+    assert.deepEqual(base.filter((f) => /maplibre|\/lieux\/|carte\.js/.test(f)), [],
+      'La coquille de l\'accueil ne doit pas télécharger les pages carte (près de 3 Mo).');
+  });
 });
 
 describe('Lieux publiés', () => {
@@ -287,25 +354,19 @@ function lieuEncoreEnCoursDeSaisie(geo) {
 }
 
 for (const lieu of LIEUX) describe(`Données exportées — ${lieu}`, () => {
-  // Régression réelle : une reconstruction de la base efface le cache des
-  // temps de trajet (alimenté par API, jamais par les CSV). trajet_gite_min
-  // repassait à null partout et le curseur « Trajet depuis le gîte »
-  // disparaissait du site — silencieusement.
-  // Le test ne s'applique qu'aux lieux QUI ONT un hébergement : un lieu sans
-  // gîte est légitime, le site y masque de lui-même curseur et clé de légende.
-  test('les parkings ont tous un temps de trajet depuis le gîte', async () => {
+  // Le gîte et les temps de trajet ont été retirés du site : un export
+  // d'une ancienne version du pipeline les réintroduirait sans bruit.
+  test('le lieu a des parkings, sans gîte ni temps de trajet', async () => {
     const geo = await geojsonDe(lieu);
     const parkings = geo.features.filter((f) => f.properties.categorie === 'parking');
-    const aGite = geo.features.some((f) => f.properties.categorie === 'hebergement');
 
     if (!lieuEncoreEnCoursDeSaisie(geo)) {
       assert.ok(parkings.length > 0, `${lieu} : aucun parking dans data.geojson`);
     }
-    if (!aGite) return;
-    const sansTrajet = parkings.filter((p) => p.properties.trajet_gite_min == null);
-    assert.deepEqual(sansTrajet.map((p) => p.properties.nom), [],
-      'trajet_gite_min manquant : relancer scripts/refresh_trajet_gite.py ' +
-      '(build_db.py vide ce cache) puis réexporter, sinon le curseur disparaît.');
+    assert.equal(geo.features.filter((f) => f.properties.categorie === 'hebergement').length, 0,
+      "point hébergement présent : export d'avant le retrait du gîte");
+    assert.deepEqual(parkings.filter((p) => 'trajet_gite_min' in p.properties).map((p) => p.properties.nom), [],
+      "trajet_gite_min présent : export d'avant le retrait du gîte");
   });
 
   test('la table des sources porte auteur et année exploitables', async () => {

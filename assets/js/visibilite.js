@@ -223,9 +223,9 @@ function rafraichirNoteEnsoleillement(filtreActif) {
 // Pose les filtres sur la couche des falaises et sur les marqueurs parking.
 export function appliquerFiltres() {
   const mode = etat.modeFigureActuel;
-  // Le mode "Cercles" et le filtre de trajet masquent des falaises mais
-  // n'autorisent PAS leurs parkings : bouger le slider réafficherait des
-  // dizaines de parkings d'un coup. Seuls trois déclencheurs les autorisent
+  // Le mode "Cercles" masque des falaises mais n'autorise PAS leurs
+  // parkings : changer de mode réafficherait des dizaines de parkings d'un
+  // coup. Seuls trois déclencheurs les autorisent
   // (voir appliquerVisibiliteParkings) : une recherche active, la falaise
   // sélectionnée si elle reste visible, et le zoom >= ZOOM_PARKINGS — ce
   // dernier ne passe pas par ce set.
@@ -233,17 +233,13 @@ export function appliquerFiltres() {
 
   // Couche native : on pose le FILTRE de la couche, pas un display DOM, et on
   // miroite le résultat dans falaisesVisibles pour l'anti-collision.
-  // tempsGite null -> coalesce 0 : une falaise sans trajet calculé n'est
-  // jamais exclue par le slider. L'exclusion par MODE se fait, elle, dans la
-  // SOURCE et non ici.
+  // L'exclusion par MODE se fait dans la SOURCE et non ici.
   const conditions = [];
   if (etat.filtres.recherche) conditions.push(['>=', ['index-of', etat.filtres.recherche, ['get', 'recherche']], 0]);
-  if (Number.isFinite(etat.filtres.tempsMaxGite)) conditions.push(['<=', ['coalesce', ['get', 'tempsGite'], 0], etat.filtres.tempsMaxGite]);
   // Union des catégories cochées, chacune une correspondance EXACTE (voir
   // le commentaire de filtres.ensoleillement) — pas de repli "on suppose
-  // que ça passe" ici, contrairement au temps depuis le gîte où l'absence
-  // de mesure ne doit jamais exclure : une falaise sans orientation
-  // exploitable ne peut satisfaire aucune catégorie cochée.
+  // que ça passe" ici : une falaise sans orientation exploitable ne peut
+  // satisfaire aucune catégorie cochée.
   if (etat.filtres.ensoleillement.length) {
     conditions.push(['in', ['get', 'ensoleillement'], ['literal', etat.filtres.ensoleillement]]);
   }
@@ -274,7 +270,6 @@ export function appliquerFiltres() {
     const visible =
       (!etat.filtres.recherche || entree.recherche.includes(etat.filtres.recherche)) &&
       !estFalaiseVideDansMode(entree, mode, etat.filtres.pratique) &&
-      (entree.tempsGite == null || entree.tempsGite <= etat.filtres.tempsMaxGite) &&
       (!etat.filtres.ensoleillement.length || etat.filtres.ensoleillement.includes(entree.ensoleillement)) &&
       estDuStyle(entree, etat.filtres.pratique) &&
       (!filtreCotationActif() || entree.nbDansFourchette > 0);

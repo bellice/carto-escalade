@@ -138,7 +138,6 @@
      site+secteur (111 points pour 37 noms de falaise en Drôme). -->
         <span id="cle-falaises-zone"><span class="cle"><span class="dot"></span> Secteurs</span></span>
         <span class="cle"><span class="dot parking"></span> Parkings</span>
-        <span class="cle" id="legende-gite"><span class="dot gite"></span> Gîte</span>
       </div>
       <!-- Titre fixe et non le sélecteur lui-même (déplacé dans le panneau
            "Filtres", voir #legende-contenu plus bas) : les quatre modes
@@ -154,7 +153,10 @@
              la taille affichée. -->
         <button type="button" class="btn-epuree" aria-pressed="false" aria-label="Simplifier l'affichage des cercles">Épurer</button>
       </div>
-      <div class="legende-falaises" id="legende-falaises"></div>
+      <!-- Note déjà dans le HTML : c'est l'élément le plus grand du premier
+           rendu (LCP). Insérée par JS après MapLibre, elle arrivait plus de 9 s
+           après le chargement sur mobile simulé. -->
+      <div class="legende-falaises" id="legende-falaises"><span class="legende-note">Zoomez pour voir la taille proportionnelle</span></div>
     </div>
 
     <div class="legende">
@@ -213,8 +215,7 @@
         </div>
         <!-- Toujours visible (pas de hidden) : au repos, les bornes couvrent
              toute l'échelle présente dans cette sortie, ce qui dit "inactif"
-             aussi clairement qu'un repli — même principe que le curseur
-             "Depuis le gîte" au plafond. -->
+             aussi clairement qu'un repli. -->
         <div class="legende-cotation" id="legende-cotation">
           <span class="legende-figure-label">Cotation des voies</span>
           <div class="legende-cotation-bornes">
@@ -244,9 +245,7 @@
              est la seule façon de dire lequel des deux on veut. "Non" reste
              mutuellement exclusif avec les trois autres — chercher le
              soleil et chercher son absence sont deux intentions opposées,
-             pas des nuances à combiner. Placé avant "Depuis le gîte" :
-             pertinent pour tout le monde, contrairement au trajet depuis un
-             hébergement qu'on n'a pas forcément. -->
+             pas des nuances à combiner. -->
         <div class="legende-ensoleillement" id="legende-ensoleillement" hidden role="group" aria-label="Filtrer par ensoleillement">
           <span class="legende-ensoleillement-label">Ensoleillement</span>
           <label class="case-ensoleillement"><input type="checkbox" data-ensoleillement="matin" />Le matin</label>
@@ -254,15 +253,8 @@
           <label class="case-ensoleillement"><input type="checkbox" data-ensoleillement="apres-midi" />L’après-midi</label>
           <label class="case-ensoleillement"><input type="checkbox" data-ensoleillement="nord" />Aucun</label>
         </div>
-        <div class="legende-temps" id="legende-temps" hidden>
-          <div class="legende-temps-ligne1">
-            <label for="filtre-temps">Trajet depuis le gîte</label>
-            <span id="filtre-temps-valeur" class="filtre-temps-valeur" aria-live="polite"></span>
-          </div>
-          <input type="range" id="filtre-temps" aria-describedby="filtre-temps-valeur" />
-        </div>
-        <!-- Efface d'un coup les quatre filtres qui masquent des falaises —
-             Type de voie, Cotation des voies, Ensoleillement, Depuis le gîte
+        <!-- Efface d'un coup les filtres qui masquent des falaises —
+             Type de voie, Cotation des voies, Ensoleillement
              (voir configurerReinitialisationFiltres, filtres.js). Placé après
              eux, pas avant : sa portée se lit par adjacence, pas par un
              titre. Affiché en permanence (carte.js le montre au chargement),

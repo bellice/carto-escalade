@@ -53,7 +53,7 @@
      micro-titres de la fiche a été retirée : 3.13:1 sur --paper et 2.77:1 sur
      --stone, sous le seuil AA de 4.5:1 (WCAG 1.4.3). */
   --muted: #4a4f48;
-  /* Bordure des marqueurs DOM (parking, gîte), voir .marqueur-visuel. Usage
+  /* Bordure des marqueurs DOM (parking), voir .marqueur-visuel. Usage
      technique : MapLibre ne lit pas ce jeton pour les cercles de secteurs, dont
      le contour est --ink (couche-falaises.js). */
   --blanc: white;
