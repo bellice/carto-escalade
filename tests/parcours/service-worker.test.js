@@ -242,3 +242,179 @@ describe('Mise à jour', () => {
       }
     });
 });
+
+// Pré-cache par lieu : l'accueil ne met en cache que sa coquille, un lieu est
+// mis en cache en entier à sa première visite et reste utilisable hors ligne.
+describe('Pré-cache par lieu', () => {
+  const LIEU_A = 'cassis-ciotat';
+  const LIEU_B = 'dentelles-montmirail';
+  const LIEU_JAMAIS_VISITE = 'vallee-drome-diois';
+
+  const urlsEnCache = (page) => page.evaluate(async () => {
+    const nom = (await caches.keys()).find((k) => k.startsWith('sorties-escalade-v'));
+    if (!nom) return [];
+    return (await (await caches.open(nom)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search);
+  });
+
+  async function ouvrirAccueil(page, serveur) {
+    await page.goto(serveur.base + '/index.html', { waitUntil: 'load' });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await attendreControle(page);
+  }
+
+  // Un lieu est complet quand tout ce que la page a chargé depuis le site, plus
+  // le détail de ses voies (que la page ne demande qu'à l'ouverture d'une
+  // fiche), se trouve dans le cache. Attente par relevé répété, sans durée fixe.
+  async function attendreLieuComplet(page, lieu, delai = 60000) {
+    const fin = Date.now() + delai;
+    let manquants = [];
+    while (Date.now() < fin) {
+      manquants = await page.evaluate(async (l) => {
+        const geo = await (await fetch(`/lieux/${l}/data.geojson`)).json();
+        const routes = geo.features
+          .filter((f) => f.properties.categorie === 'falaise' && f.properties.routes)
+          .map((f) => `${location.origin}/lieux/${l}/routes/${f.properties.routes}.json`);
+        const vues = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => n.startsWith(location.origin));
+        const absents = [];
+        // index.html : la page est mise en cache sous ce nom, le repli de la navigation y renvoie les URL de répertoire.
+        for (const u of new Set([...vues, ...routes, new URL('index.html', location.href).href])) {
+          if (!(await caches.match(u))) absents.push(new URL(u).pathname + new URL(u).search);
+        }
+        return absents;
+      }, lieu);
+      if (!manquants.length) return;
+      await page.waitForTimeout(500);
+    }
+    assert.fail(`${lieu} : fichiers toujours absents du cache après ${delai} ms : ${manquants.join(', ')}`);
+  }
+
+  // Page ouverte hors ligne : carte, légende, modules (hors-ligne.js monte son
+  // bouton), et chaque fichier du détail des voies lisible.
+  async function verifierLieuHorsLigne(page, contexte, serveur, lieu) {
+    const echecs = [];
+    const suivre = (r) => { if (r.url().startsWith(serveur.base)) echecs.push(r.url()); };
+    page.on('requestfailed', suivre);
+    await contexte.setOffline(true);
+    try {
+      await page.goto(`${serveur.base}/lieux/${lieu}/`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('.maplibregl-canvas', { timeout: 30000 });
+      await page.waitForSelector('.btn-preparer', { timeout: 15000 });
+      await page.waitForTimeout(1500);
+      const etat = await page.evaluate(async (l) => {
+        const geo = await (await fetch(`/lieux/${l}/data.geojson`)).json();
+        const routes = [...new Set(geo.features
+          .filter((f) => f.properties.categorie === 'falaise' && f.properties.routes)
+          .map((f) => `/lieux/${l}/routes/${f.properties.routes}.json`))];
+        const statuts = await Promise.all(routes.map((u) => fetch(u).then((r) => r.status, () => 0)));
+        return {
+          legende: Boolean(document.querySelector('.legende-contenu')),
+          erreurDonnees: Boolean(document.querySelector('.etat-chargement.erreur')),
+          routes: routes.length,
+          routesIllisibles: routes.filter((_, i) => statuts[i] !== 200),
+          module: await import('/assets/js/bouton-gps.js').then(() => true, () => false),
+        };
+      }, lieu);
+      assert.equal(etat.erreurDonnees, false, `${lieu} : erreur de chargement des données hors ligne`);
+      assert.equal(etat.legende, true, `${lieu} : légende absente hors ligne`);
+      assert.ok(etat.routes > 0, `${lieu} : aucun détail de voies à vérifier`);
+      assert.deepEqual(etat.routesIllisibles, [], `${lieu} : détails de voies illisibles hors ligne`);
+      assert.equal(etat.module, true, `${lieu} : import dynamique en échec hors ligne`);
+      assert.deepEqual(echecs, [], `${lieu} : requêtes locales en échec hors ligne`);
+    } finally {
+      page.off('requestfailed', suivre);
+    }
+  }
+
+  test('visiter seulement l\'accueil ne met en cache que sa coquille', { timeout: 120000 }, async () => {
+    const serveur = await demarrerServeur();
+    const { contexte, page } = await nouveauContexte(navigateurs.chromium, { serviceWorkers: 'allow' });
+    try {
+      await ouvrirAccueil(page, serveur);
+      await page.waitForTimeout(2500);
+      const urls = await urlsEnCache(page);
+      assert.deepEqual(urls.filter((u) => u.startsWith('/lieux/') || u.includes('maplibre') || u.includes('/assets/js/carte.js')), [],
+        `L'accueil ne doit pas télécharger les pages carte : ${urls.join(', ')}`);
+      assert.ok(urls.includes('/index.html') && urls.includes('/assets/js/demarrer-accueil.js'),
+        'La coquille de l\'accueil doit être en cache');
+      assert.ok(urls.length <= 10, `Coquille de l'accueil trop large : ${urls.length} fichiers`);
+
+      // L'accueil lui-même s'ouvre hors ligne, scripts compris.
+      const echecs = [];
+      page.on('requestfailed', (r) => { if (r.url().startsWith(serveur.base)) echecs.push(r.url()); });
+      await contexte.setOffline(true);
+      await page.reload({ waitUntil: 'load' });
+      assert.equal(await page.title(), 'Tokelau');
+      assert.deepEqual(echecs, [], 'L\'accueil doit se recharger hors ligne sans requête locale en échec');
+    } finally {
+      await contexte.close();
+      await serveur.arreter();
+    }
+  });
+
+  test('un lieu visité depuis l\'accueil, puis un second, restent utilisables hors ligne',
+    { timeout: 180000 }, async () => {
+      const serveur = await demarrerServeur();
+      const { contexte, page } = await nouveauContexte(navigateurs.chromium, { serviceWorkers: 'allow' });
+      try {
+        await ouvrirAccueil(page, serveur);
+        for (const lieu of [LIEU_A, LIEU_B]) {
+          await page.goto(`${serveur.base}/lieux/${lieu}/`, { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('.maplibregl-canvas', { timeout: 45000 });
+          await attendreLieuComplet(page, lieu);
+        }
+        const urls = await urlsEnCache(page);
+        assert.deepEqual(urls.filter((u) => u.startsWith(`/lieux/${LIEU_JAMAIS_VISITE}/`)), [],
+          'Un lieu jamais visité ne doit pas être téléchargé');
+
+        for (const lieu of [LIEU_A, LIEU_B]) await verifierLieuHorsLigne(page, contexte, serveur, lieu);
+      } finally {
+        await contexte.close();
+        await serveur.arreter();
+      }
+    });
+
+  // Un nouveau worker crée un cache neuf et supprime l'ancien à l'activation :
+  // il doit y reprendre les lieux déjà visités, sinon ils cesseraient de
+  // fonctionner hors ligne jusqu'à la prochaine visite en ligne.
+  test('une nouvelle version du worker conserve les lieux visités hors ligne',
+    { timeout: 180000 }, async () => {
+      const source = await readFile(SW_DEPOT, 'utf8');
+      const marque = /const CACHE_NAME = `\$\{CACHE_PREFIXE\}(\d+)`;/.exec(source);
+      assert.ok(marque, 'sw.js a changé : adapter ce test');
+      const suivante = Number(marque[1]) + 1;
+      const surcharges = new Map();
+      const serveur = await demarrerServeur({ surcharges });
+      const { contexte, page } = await nouveauContexte(navigateurs.chromium, { serviceWorkers: 'allow' });
+      try {
+        await ouvrirAccueil(page, serveur);
+        await page.goto(`${serveur.base}/lieux/${LIEU_A}/`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.maplibregl-canvas', { timeout: 45000 });
+        await attendreLieuComplet(page, LIEU_A);
+        // La mise à jour arrive depuis l'accueil : aucune page du lieu n'est
+        // ouverte, seul le contenu de l'ancien cache dit qu'il a été visité.
+        await page.goto(`${serveur.base}/index.html`, { waitUntil: 'load' });
+
+        surcharges.set('/sw.js', source.replace(marque[0], marque[0].replace(marque[1], String(suivante))));
+        await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+        // L'ancien cache disparaît à l'activation du nouveau worker.
+        const fin = Date.now() + 60000;
+        let noms = [];
+        while (Date.now() < fin) {
+          noms = (await page.evaluate(() => caches.keys())).filter((k) => k.startsWith('sorties-escalade-v'));
+          if (noms.length === 1 && noms[0].endsWith(String(suivante))) break;
+          await page.waitForTimeout(300);
+        }
+        assert.deepEqual(noms, [`sorties-escalade-v${suivante}`], 'Le nouveau worker doit remplacer l\'ancien cache');
+
+        const urls = await urlsEnCache(page);
+        assert.ok(urls.includes(`/lieux/${LIEU_A}/data.geojson`) && urls.includes('/assets/js/carte.js'),
+          'Le lieu visité doit être repris dans le cache neuf');
+        assert.deepEqual(urls.filter((u) => u.startsWith(`/lieux/${LIEU_B}/`)), [],
+          'Un lieu jamais visité ne doit pas apparaître avec la mise à jour');
+        await verifierLieuHorsLigne(page, contexte, serveur, LIEU_A);
+      } finally {
+        await contexte.close();
+        await serveur.arreter();
+      }
+    });
+});

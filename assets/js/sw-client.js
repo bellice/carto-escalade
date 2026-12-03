@@ -69,9 +69,18 @@ export function enregistrerServiceWorker(chemin, options) {
     return;
   }
   surveillerMisesAJour();
-  // Enregistré après l'événement load : l'installation télécharge une
-  // cinquantaine de fichiers (plus les routes/), qui n'ont pas à se disputer
-  // le réseau avec le démarrage de la page. load n'attend ni le style ni les
+  // Une fois la page chargée et au repos, le worker complète le cache du lieu
+  // affiché (message « page-chargee », voir sw.js). Au repos : il télécharge
+  // alors ce que la page n'a pas pris, sans lui faire concurrence.
+  const signalerPageChargee = () => navigator.serviceWorker.ready
+    .then((registration) => registration.active && registration.active.postMessage({ type: 'page-chargee' }))
+    .catch(() => {});
+  const auRepos = () => (window.requestIdleCallback
+    ? window.requestIdleCallback(signalerPageChargee, { timeout: 8000 })
+    : setTimeout(signalerPageChargee, 3000));
+  // Enregistré après l'événement load : l'installation télécharge la coquille
+  // (et, pour un lieu ouvert, ses fichiers), qui n'a pas à se disputer le
+  // réseau avec le démarrage de la page. load n'attend ni le style ni les
   // tuiles du fond de carte, qui viennent de fetch.
   const enregistrer = () => navigator.serviceWorker.register(chemin, options).then((registration) => {
     // Le navigateur ne revérifie sw.js que de temps en temps de lui-même
@@ -83,6 +92,7 @@ export function enregistrerServiceWorker(chemin, options) {
     // déclencher cette détection plus tôt, pas à changer ce qui se passe
     // une fois détectée.
     registration.update();
+    auRepos();
     // Un nouveau worker en cours d'installation alors que la page est déjà
     // contrôlée est une mise à jour ; à la toute première installation il n'y
     // a pas de contrôleur, donc pas de bandeau. L'état est lu ici, à

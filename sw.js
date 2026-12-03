@@ -1,5 +1,7 @@
 // sw.js — une stratégie par type de ressource, pour tenir sur réseau lent :
-// - CSS/JS locaux, data.geojson, routes/*.json : pré-cachés à l'install puis
+// - coquille de l'accueil : pré-cachée à l'installation. Coquille des pages
+//   carte (CSS, JS, MapLibre), page, data.geojson et routes/*.json d'un lieu :
+//   mis en cache à la première visite de ce lieu (voir assurerLieu), puis
 //   stale-while-revalidate — démarrage sans attendre le réseau, rafraîchi en
 //   arrière-plan ;
 // - navigations HTML : réseau d'abord, repli cache — indispensable avec un
@@ -19,16 +21,28 @@ const CACHE_NAME = `${CACHE_PREFIXE}16`;
 // livrer du code effacerait une zone pré-chargée avant une sortie.
 const CACHE_TUILES = 'sorties-escalade-tuiles-v1';
 
-// Liste MANUELLE : une entrée par dossier sortie/ (page + data.geojson) — un
-// oubli casse le hors-ligne de cette sortie, en silence. maplibre-gl est servi
-// par le site (assets/vendor/maplibre/) et pré-caché ici comme le reste de la
-// coquille. Les routes/*.json, elles, sont ajoutées dynamiquement (precacherRoutes).
-const PRECACHE = [
+// Coquille de l'accueil : ce qu'il faut pour l'ouvrir hors ligne, rien de plus.
+// Les pages carte pèsent près de 3 Mo (MapLibre surtout) : un visiteur qui
+// n'ouvre que l'accueil ne les télécharge pas.
+const PRECACHE_BASE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/css/tokens.css',
   './assets/style.css',
+  './assets/js/demarrer-accueil.js',
+  './assets/js/sw-client.js',
+  './assets/images/ko-fi.png',
+];
+
+// Coquille commune à toutes les pages carte : feuilles, modules, MapLibre et
+// style du fond. Mise en cache à la première visite d'un lieu, avec lui.
+// Liste MANUELLE : un module oublié fait échouer son import, donc toute la
+// carte, au premier chargement hors ligne (un test statique le vérifie).
+// maplibre-gl est servi par le site (assets/vendor/maplibre/) et suit la
+// coquille. noscript.css n'est pas pré-cachée : elle ne sert que quand
+// JavaScript est désactivé, cas où ce service worker n'existe pas.
+const PRECACHE_CARTE = [
   './assets/css/marqueurs.css',
   './assets/css/mise-en-page.css',
   './assets/css/controles.css',
@@ -39,8 +53,6 @@ const PRECACHE = [
   './assets/css/fiche-actions.css',
   './assets/css/fiche-mobile.css',
   './assets/css/adaptations.css',
-  // assets/css/noscript.css n'est pas pré-cachée : elle ne sert que quand
-  // JavaScript est désactivé, cas où ce service worker n'existe pas.
   './assets/js/carte.js',
   './assets/js/actions-fiche.js',
   './assets/js/carte-utils.js',
@@ -50,12 +62,10 @@ const PRECACHE = [
   './assets/js/navigation.js',
   './assets/js/panneau-lateral.js',
   './assets/js/visibilite.js',
-  './assets/js/demarrer-accueil.js',
   './assets/js/demarrer-sortie.js',
   './assets/js/donnees.js',
   './assets/js/hors-ligne.js',
   './assets/js/labels.js',
-  './assets/js/sw-client.js',
   './assets/js/marqueurs.js',
   './assets/js/popups.js',
   './assets/js/rose-des-vents.js',
@@ -67,84 +77,139 @@ const PRECACHE = [
   './assets/js/detail-voies.js',
   './assets/js/symboles.js',
   './assets/js/utils.js',
-  // maplibre-gl, servi par le site. Le worker est demandé avec ?v=<version> :
-  // l'entrée porte la même chaîne, sinon le cache ne la retrouve pas hors ligne.
   './assets/vendor/maplibre/maplibre-gl.mjs',
   './assets/vendor/maplibre/maplibre-gl-worker.mjs?v=6.20.0',
   './assets/vendor/maplibre/maplibre-gl.css',
-  // Style du fond de carte (OpenFreeMap) : pré-caché pour charger sans
-  // attendre le réseau à la 1re ouverture. Les tuiles ne sont PAS pré-cachées
-  // (leurs URLs dépendent du modèle du jour) : mises en cache au fil des vues.
   'https://tiles.openfreemap.org/styles/positron',
-  // Sorties (une entrée par dossier) :
-  './lieux/vallee-drome-diois/index.html',
-  './lieux/vallee-drome-diois/data.geojson',
-  './lieux/presquile-crozon/index.html',
-  './lieux/presquile-crozon/data.geojson',
-  './lieux/dentelles-montmirail/index.html',
-  './lieux/dentelles-montmirail/data.geojson',
-  './lieux/cassis-ciotat/index.html',
-  './lieux/cassis-ciotat/data.geojson',
 ];
+
+// Une entrée par dossier de lieu (page + data.geojson) : un oubli casse le
+// hors-ligne de ce lieu, en silence. Les routes/*.json en sont déduites
+// (precacherRoutes).
+const LIEUX = [
+  { page: './lieux/cassis-ciotat/index.html', donnees: './lieux/cassis-ciotat/data.geojson' },
+  { page: './lieux/dentelles-montmirail/index.html', donnees: './lieux/dentelles-montmirail/data.geojson' },
+  { page: './lieux/presquile-crozon/index.html', donnees: './lieux/presquile-crozon/data.geojson' },
+  { page: './lieux/vallee-drome-diois/index.html', donnees: './lieux/vallee-drome-diois/data.geojson' },
+];
+// Récupère et range les fichiers de `urls`. cache.addAll échoue en bloc : un
+// seul 404 (fichier oublié du déploiement) annulait toute l'installation, donc
+// aucun hors-ligne, sans message. Ici une réponse d'erreur HTTP est signalée en
+// console et les autres fichiers sont mis en cache. Un échec réseau reste
+// bloquant : une coquille partielle, due à un réseau qui lâche, remplacerait à
+// l'activation l'ancienne coquille complète. L'installation est alors retentée
+// plus tard et l'ancien worker continue de servir.
+// manquantsSeulement : ne télécharge que ce que le cache n'a pas encore (visite
+// d'un lieu déjà en partie en cache) ; sinon tout est renouvelé (installation).
+// tolerant : l'échec d'un fichier laisse les autres aboutir (routes/*.json).
+async function precacher(urls, { manquantsSeulement = false, tolerant = false } = {}) {
+  const cache = await caches.open(CACHE_NAME);
+  let aCharger = urls;
+  if (manquantsSeulement) {
+    const presents = await Promise.all(urls.map((u) => cache.match(u)));
+    aCharger = urls.filter((_, i) => !presents[i]);
+  }
+  const absents = [];
+  const charger = (url) => fetch(url).then((reponse) => {
+    if (reponse.ok) return cache.put(url, reponse);
+    absents.push(`${url} (HTTP ${reponse.status})`);
+  });
+  if (tolerant) await Promise.allSettled(aCharger.map(charger));
+  else await Promise.all(aCharger.map(charger));
+  if (absents.length) {
+    console.warn(`sw.js : ${absents.length} fichier(s) du pré-cache absent(s) : ${absents.join(', ')}`);
+  }
+}
 
 // Sans ce pré-cache, la première ouverture d'une fiche paie une latence
 // réseau pleine pour ~2 Ko, très visible sur réseau faible. Le coût réel est
 // la taille compressée (ces fichiers compressent à 12:1), pas la taille brute.
 // Les identifiants viennent de data.geojson : aucune liste à maintenir.
-function precacherRoutes() {
-  const sorties = PRECACHE.filter((u) => u.endsWith('/data.geojson'));
-  return Promise.allSettled(
-    sorties.map((dataUrl) => {
-      const abs = new URL(dataUrl, self.location.href).href;
-      return caches.match(abs)
-        .then((reponse) => (reponse ? reponse.json() : null))
-        .then((geo) => {
-          if (!geo || !geo.features) return;
-          const base = abs.slice(0, abs.lastIndexOf('/') + 1);
-          // new Set(...) : plusieurs falaises d'un même site partagent la même
-          // URL routes/<slug>.json, à ne mettre en cache qu'une fois.
-          const urls = [...new Set(
-            geo.features
-              .filter((f) => f.properties && f.properties.categorie === 'falaise' && f.properties.routes)
-              .map((f) => base + 'routes/' + f.properties.routes + '.json')
-          )];
-          if (!urls.length) return;
-          // allSettled : un fichier manquant (404) ne fait pas échouer le
-          // pré-cache des autres.
-          return caches.open(CACHE_NAME).then((cache) =>
-            Promise.allSettled(urls.map((u) => cache.add(u)))
-          );
-        });
-    })
-  );
+async function precacherRoutes(lieu, manquantsSeulement) {
+  const abs = new URL(lieu.donnees, self.location.href).href;
+  const cache = await caches.open(CACHE_NAME);
+  const reponse = await cache.match(abs);
+  const geo = reponse ? await reponse.json().catch(() => null) : null;
+  if (!geo || !geo.features) return;
+  const base = abs.slice(0, abs.lastIndexOf('/') + 1);
+  // new Set(...) : plusieurs falaises d'un même site partagent la même
+  // URL routes/<slug>.json, à ne mettre en cache qu'une fois.
+  const urls = [...new Set(
+    geo.features
+      .filter((f) => f.properties && f.properties.categorie === 'falaise' && f.properties.routes)
+      .map((f) => base + 'routes/' + f.properties.routes + '.json')
+  )];
+  if (urls.length) await precacher(urls, { manquantsSeulement, tolerant: true });
 }
 
-// Pré-cache de la coquille, fichier par fichier. cache.addAll échoue en bloc :
-// un seul 404 (fichier oublié du déploiement) annulait toute l'installation,
-// donc aucun hors-ligne, sans message. Ici une réponse d'erreur HTTP est
-// signalée en console et les autres fichiers sont mis en cache. Un échec
-// réseau reste bloquant : une coquille partielle, due à un réseau qui lâche,
-// remplacerait à l'activation l'ancienne coquille complète. L'installation
-// est alors retentée plus tard et l'ancien worker continue de servir.
-function precacherCoquille() {
-  return caches.open(CACHE_NAME).then((cache) => {
-    const absents = [];
-    return Promise.all(PRECACHE.map((url) => fetch(url).then((reponse) => {
-      if (reponse.ok) return cache.put(url, reponse);
-      absents.push(`${url} (HTTP ${reponse.status})`);
-    }))).then(() => {
-      if (absents.length) {
-        console.warn(`sw.js : ${absents.length} fichier(s) du pré-cache absent(s) : ${absents.join(', ')}`);
-      }
-    });
-  });
+// Ce qui est propre à un lieu : sa page, ses données, le détail de ses voies.
+function cacherLieu(lieu, manquantsSeulement) {
+  return precacher([lieu.page, lieu.donnees], { manquantsSeulement })
+    .then(() => precacherRoutes(lieu, manquantsSeulement));
 }
 
+// Dossier d'un lieu, en chemin absolu (/lieux/x/) : s'adapte tout seul à un
+// site publié sous un sous-chemin.
+const dossierDe = (lieu) => new URL('.', new URL(lieu.page, self.location.href)).pathname;
+const lieuDeUrl = (url) => (url.origin === self.location.origin
+  ? LIEUX.find((l) => url.pathname.startsWith(dossierDe(l)))
+  : undefined);
+
+// Lieux dont une page est ouverte maintenant, contrôlée par ce worker ou non :
+// à la toute première visite, la page est chargée avant que le worker existe.
+function lieuxOuverts() {
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pages) => LIEUX.filter((l) => pages.some((p) => lieuDeUrl(new URL(p.url)) === l)));
+}
+
+// Lieux déjà visités, d'après le contenu des caches : aucun état à tenir. Sert
+// à l'installation d'une nouvelle version, dont le cache neuf doit reprendre ce
+// que l'ancien, supprimé à l'activation, contenait.
+function lieuxDejaCaches() {
+  return Promise.all(LIEUX.map((l) => caches.match(l.donnees)))
+    .then((trouves) => LIEUX.filter((_, i) => trouves[i]));
+}
+
+// Complète en cache un lieu que l'utilisateur consulte : coquille des pages
+// carte, page, données, routes, sans retélécharger ce qui s'y trouve déjà. Une
+// seule mise en cache à la fois par lieu.
+const lieuxEnCours = new Map();
+function assurerLieu(lieu) {
+  if (!lieuxEnCours.has(lieu)) {
+    const tache = precacher([...PRECACHE_BASE, ...PRECACHE_CARTE], { manquantsSeulement: true })
+      .then(() => cacherLieu(lieu, true))
+      .finally(() => lieuxEnCours.delete(lieu));
+    lieuxEnCours.set(lieu, tache);
+  }
+  return lieuxEnCours.get(lieu);
+}
+
+// L'installation met en cache l'accueil, plus la coquille carte et les lieux
+// déjà visités ou ouverts en ce moment (première visite directe d'un lieu).
+// Un échec réseau fait échouer l'installation, voir precacher.
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    precacherCoquille()
-      .then(() => precacherRoutes())
+    Promise.all([lieuxDejaCaches(), lieuxOuverts()])
+      .then(([visites, ouverts]) => {
+        const lieux = [...new Set([...visites, ...ouverts])];
+        return precacher(lieux.length ? [...PRECACHE_BASE, ...PRECACHE_CARTE] : PRECACHE_BASE)
+          .then(() => Promise.all(lieux.map((l) => cacherLieu(l, false))));
+      })
       .then(() => self.skipWaiting())
+  );
+});
+
+// Une page de lieu, une fois chargée et au repos, demande à compléter son lieu
+// en cache (voir sw-client.js). Attendre qu'elle ait fini d'utiliser le réseau
+// évite de télécharger en double ce qu'elle charge elle-même, et couvre les cas
+// que l'installation ne voit pas : lieu ouvert pendant l'installation, ou
+// visité alors que le worker est déjà actif.
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'page-chargee' || !event.source) return;
+  const lieu = lieuDeUrl(new URL(event.source.url));
+  if (!lieu) return;
+  event.waitUntil(
+    assurerLieu(lieu).catch((erreur) => console.warn('sw.js : lieu incomplet en cache, complété à la prochaine visite', erreur))
   );
 });
 
@@ -273,10 +338,12 @@ self.addEventListener('fetch', (event) => {
     // HTML proxy module") en lui renvoyant un HTML périmé ; en offline, le
     // cache sert le HTML déjà vu.
     // Le repli tente aussi index.html : les liens du site pointent vers des
-    // RÉPERTOIRES (/sorties/x/) alors que PRECACHE contient des fichiers
+    // RÉPERTOIRES (/sorties/x/) alors que le cache contient des fichiers
     // (/sorties/x/index.html). Sans cette seconde tentative, la clé de cache
     // ne correspond pas et la page est introuvable hors ligne — alors qu'elle
     // est bel et bien en cache. Générique : couvre chaque future sortie.
+    // Un lieu jamais visité n'est pas en cache : hors ligne, sa page est
+    // introuvable.
     if (event.request.mode === 'navigate') {
       event.respondWith(
         fetch(event.request)
