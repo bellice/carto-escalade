@@ -12,15 +12,22 @@ import {
 } from '../aide-carte.js';
 
 // Modèle de fond de carte tel que hors-ligne.js l'enregistre : le segment de
-// build pour une URL /planet/<build>/, le gabarit entier sinon (forme actuelle,
-// /backup_planet/<build>/{z}/{x}/{y}.pbf). Un faux modèle ferait basculer le
-// bouton sur « Repréparer ».
+// build pour une URL /planet/<build>/, le gabarit entier sinon (ex. la forme
+// /backup_planet/<build>/{z}/{x}/{y}.pbf, servie un temps). Un faux modèle
+// ferait basculer le bouton sur « Repréparer ».
 async function modeleDeBuild(page) {
   return page.evaluate(() => {
     const url = window.__carteTest.getSource('openmaptiles').tiles[0];
     const m = /\/planet\/([^/]+)\//.exec(url);
     return m ? m[1] : url;
   });
+}
+
+// Gabarit d'URL des tuiles que la carte utilise vraiment, avec {z}/{x}/{y}.
+// Le modèle enregistré n'en est qu'un segment de build pour /planet/<build>/ :
+// c'est ce gabarit qui fabrique les URLs des tuiles.
+async function gabaritDeCarte(page) {
+  return page.evaluate(() => window.__carteTest.getSource('openmaptiles').tiles[0]);
 }
 
 // Points (falaises, parkings, gîte) d'un lieu, lus dans son data.geojson.
@@ -30,14 +37,14 @@ async function pointsDuLieu(lieu) {
   return geo.features.map((f) => f.geometry.coordinates);
 }
 
-// URLs des tuiles que « Préparer » télécharge pour ce lieu, sur le modèle donné.
+// URLs des tuiles que « Préparer » télécharge pour ce lieu, sur le gabarit donné.
 // Même calcul que hors-ligne.js (tuilesPourPoints), pour que le test fabrique
 // exactement ce que la page attend.
-async function urlsDuLieu(modele, lieu) {
+async function urlsDuLieu(gabarit, lieu) {
   const { tuilesPourPoints } = await import('../../assets/js/hors-ligne.js');
   return Array.from(tuilesPourPoints(await pointsDuLieu(lieu)), (t) => {
     const [z, x, y] = t.split('/');
-    return modele.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    return gabarit.replace('{z}', z).replace('{x}', x).replace('{y}', y);
   });
 }
 
@@ -350,11 +357,12 @@ describe('Résilience réseau', () => {
           // le vrai segment de build, sinon le bouton bascule sur
           // « Repréparer » et on ne teste pas l'état visé.
           const modele = await modeleDeBuild(page);
-          await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne',
-            JSON.stringify({ date: new Date().toISOString(), modele: mod, nbTuiles: 463 })), modele);
+          const gabarit = await gabaritDeCarte(page);
+          await page.evaluate(([mod, gab]) => localStorage.setItem('preparation-hors-ligne',
+            JSON.stringify({ date: new Date().toISOString(), modele: mod, gabarit: gab, nbTuiles: 463 })), [modele, gabarit]);
           // « Prête » exige les tuiles dans Cache Storage (voir le parcours
           // suivant) : on les simule, sans rien télécharger.
-          await remplirCacheTuiles(page, await urlsDuLieu(modele, LIEU_REFERENCE));
+          await remplirCacheTuiles(page, await urlsDuLieu(gabarit, LIEU_REFERENCE));
 
           await page.reload({ waitUntil: 'domcontentloaded' });
           await attendreCarte(page);
@@ -393,9 +401,10 @@ describe('Bouton Préparer : état réel', () => {
         await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
         await attendreCarte(page);
         const modele = await modeleDeBuild(page);
-        await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
-          date: new Date().toISOString(), modele: mod, nbTuiles: 100, nbTuilesVisees: 100,
-        })), modele);
+        const gabarit = await gabaritDeCarte(page);
+        await page.evaluate(([mod, gab]) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
+          date: new Date().toISOString(), modele: mod, gabarit: gab, nbTuiles: 100, nbTuilesVisees: 100,
+        })), [modele, gabarit]);
 
         const libelleApres = async () => {
           await page.reload({ waitUntil: 'domcontentloaded' });
@@ -405,7 +414,7 @@ describe('Bouton Préparer : état réel', () => {
           return page.evaluate(() => document.querySelector('.btn-preparer').textContent);
         };
 
-        const attendues = await urlsDuLieu(modele, LIEU_REFERENCE);
+        const attendues = await urlsDuLieu(gabarit, LIEU_REFERENCE);
         const moitie = Math.ceil(attendues.length / 2);
 
         await remplirCacheTuiles(page, []);
@@ -421,13 +430,13 @@ describe('Bouton Préparer : état réel', () => {
 
         // Des tuiles d'un AUTRE modèle de fond ne comptent pas : elles ne
         // sont plus servies.
-        await remplirCacheTuiles(page, await urlsDuLieu(autreBuild(modele), LIEU_REFERENCE));
+        await remplirCacheTuiles(page, await urlsDuLieu(autreBuild(gabarit), LIEU_REFERENCE));
         assert.equal(await libelleApres(), 'Préparer', 'Tuiles d\'un autre modèle : la préparation n\'existe pas');
 
         // Les tuiles d'un AUTRE LIEU ne comptent pas non plus : l'état est
         // unique pour le site, mais « Prête » doit dire si CE lieu est prêt.
         // Préparer la Drôme ne rend pas la page de Crozon prête.
-        await remplirCacheTuiles(page, await urlsDuLieu(modele, 'presquile-crozon'));
+        await remplirCacheTuiles(page, await urlsDuLieu(gabarit, 'presquile-crozon'));
         assert.equal(await libelleApres(), 'Préparer', 'Tuiles d\'un autre lieu : ce lieu n\'est pas préparé');
       } finally {
         await contexte.close();
@@ -488,10 +497,11 @@ describe('Bouton Préparer : état réel', () => {
 
         // Une préparation faite sous contrôle, tuiles en cache : « Prête ».
         const modele = await modeleDeBuild(page);
-        await page.evaluate((mod) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
-          date: new Date().toISOString(), modele: mod, nbTuiles: 20, nbTuilesVisees: 20,
-        })), modele);
-        await remplirCacheTuiles(page, await urlsDuLieu(modele, LIEU_REFERENCE));
+        const gabarit = await gabaritDeCarte(page);
+        await page.evaluate(([mod, gab]) => localStorage.setItem('preparation-hors-ligne', JSON.stringify({
+          date: new Date().toISOString(), modele: mod, gabarit: gab, nbTuiles: 20, nbTuilesVisees: 20,
+        })), [modele, gabarit]);
+        await remplirCacheTuiles(page, await urlsDuLieu(gabarit, LIEU_REFERENCE));
         await page.evaluate(() => window.__donnerControle());
         await page.waitForFunction(
           () => document.querySelector('.btn-preparer').textContent === 'Prête', { timeout: 5000 },
@@ -543,7 +553,7 @@ describe('Zone du pré-téléchargement', () => {
           await page.route('https://tiles.openfreemap.org/**', (route) => {
             const url = route.request().url();
             if (!/\.pbf(\?|$)/.test(url)) return route.continue();
-            const m = /\/backup_planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+            const m = /\/(?:backup_)?planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
             if (m && enregistrer) demandees.add(`${m[1]}/${m[2]}/${m[3]}`);
             return route.fulfill({ status: 200, body: 'x' });
           });
@@ -605,7 +615,7 @@ describe('Zone du pré-téléchargement', () => {
         await page.route('https://tiles.openfreemap.org/**', (route) => {
           const url = route.request().url();
           if (!/\.pbf(\?|$)/.test(url)) return route.continue();
-          const m = /\/backup_planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
+          const m = /\/(?:backup_)?planet\/[^/]+\/(\d+)\/(\d+)\/(\d+)\.pbf/.exec(url);
           if (m) (enregistrer ? demandees : initiales).add(`${m[1]}/${m[2]}/${m[3]}`);
           return route.fulfill({ status: 200, body: 'x' });
         });

@@ -213,17 +213,16 @@ function ecrireEtatPreparation(etat) {
 // impossible (API absente, erreur, modèle sans gabarit exploitable) : on s'en
 // remet alors à l'état écrit.
 //
-// `modele` est ce que modeleDeGabarit a enregistré : le gabarit entier pour la
-// forme actuelle, /backup_planet/<build>/{z}/{x}/{y}.pbf, que la regex de
-// modeleDeGabarit ne reconnaît pas (elle ne connaît que /planet/<build>/). Seul
-// le gabarit entier permet de reconstruire les URLs ; un simple segment de
-// build, écrit avant ce changement d'URL, est de toute façon périmé.
-async function compterTuilesDuLieu(modele, points) {
-  if (!modele || !modele.includes('{z}') || !('caches' in window)) return null;
+// `gabarit` est le gabarit d'URL entier enregistré à la préparation (état.gabarit).
+// Seul lui permet de reconstruire les URLs : le segment de build que garde
+// `modele` n'en est qu'un extrait (/planet/<build>/). Un état écrit avant que le
+// gabarit soit enregistré n'a que ce segment : le contrôle est impossible (null).
+async function compterTuilesDuLieu(gabarit, points) {
+  if (!gabarit || !gabarit.includes('{z}') || !('caches' in window)) return null;
   try {
     const attendues = Array.from(tuilesPourPoints(points), (t) => {
       const [z, x, y] = t.split('/');
-      return modele.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+      return gabarit.replace('{z}', z).replace('{x}', x).replace('{y}', y);
     });
     if (!(await caches.has(NOM_CACHE_TUILES))) return { presentes: 0, attendues: attendues.length };
     const cache = await caches.open(NOM_CACHE_TUILES);
@@ -387,7 +386,7 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
     if (!etat) {
       cacheConfirme = false;
     } else {
-      const releve = await compterTuilesDuLieu(etat.modele, points);
+      const releve = await compterTuilesDuLieu(etat.gabarit || etat.modele, points);
       cacheConfirme = releve === null || releve.presentes >= SEUIL_REUSSITE * releve.attendues;
     }
     if (!enCours) majLibelle();
@@ -472,6 +471,7 @@ export function monterPreparationHorsLigne({ map, points, conteneur }) {
         ecrireEtatPreparation({
           date: new Date().toISOString(),
           modele: modeleDeGabarit(gabarit),
+          gabarit,
           nbTuiles: obtenues,  // ce qui est VRAIMENT en cache, pas ce qui était visé
           nbTuilesVisees: visees,
         });
