@@ -83,15 +83,20 @@ export function popupFalaise(p, lat, lon, cle) {
   // ordre, qu'ils soient renseignés ou non (« — » sinon) : une fiche garde sa
   // forme d'un secteur à l'autre. Deux lignes : la paroi (roche, hauteur,
   // orientation), puis les voies (nombre et styles, juste au-dessus de l'histogramme
-  // des cotations qui les détaille).
+  // des cotations qui les détaille). Chaque ligne a la largeur de son contenu :
+  // pas de colonne vide à côté d'une valeur courte.
   const haut = colonneHauteur(p);
-  const colonnes = `<div class="fiche-infos-cols">${[
-    col('Roche', p.type_roche ? libelleRoche(p.type_roche) : null),
-    col(haut.label, haut.valeur),
-    colonneOrientation(p.orientation),
-    col('Voies', p.nb_voie_total || null),
-    col('Grimpe', styleGrimpe(p) || null),
-  ].join('')}</div>`;
+  const colonnes = `<div class="fiche-infos-cols">`
+    + `<div>${[
+      col('Roche', p.type_roche ? libelleRoche(p.type_roche) : null),
+      col(haut.label, haut.valeur),
+      colonneOrientation(p.orientation),
+    ].join('')}</div>`
+    + `<div>${[
+      col('Voies', p.nb_voie_total || null),
+      col('Grimpe', styleGrimpe(p) || null),
+    ].join('')}</div>`
+    + `</div>`;
   let histogramme = '';
 
   if (p.nb_voie_total && p.routes) {
@@ -132,9 +137,9 @@ export function popupFalaise(p, lat, lon, cle) {
     `<div class="fiche-groupe-suivant"><div class="fiche-groupe-titre">Accès</div>${rowsLogistique.join('')}</div>`,
   ];
 
-  // Deux niveaux : le nom de la falaise, puis son secteur et son site sur une
-  // seule ligne.
-  const sousTitre = [secteurDistinct(p), p.site].filter(Boolean).join(' · ');
+  // Deux niveaux : le nom de la falaise, puis son secteur. Le site n'y figure
+  // pas : la page du lieu et les étiquettes de la carte le donnent déjà.
+  const sousTitre = secteurDistinct(p);
   const urlOblyk = urlSure(p.lien_oblyk);
   const urlC2C = urlSure(p.lien_camptocamp);
   const lienOblyk = urlOblyk ? `<a href="${escapeHtml(urlOblyk)}" target="_blank" rel="noopener">Voir sur Oblyk</a>` : '';

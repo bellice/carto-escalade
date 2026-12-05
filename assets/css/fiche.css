@@ -165,15 +165,26 @@
    au-dessus de la valeur — plus léger que des tuiles, plus structuré que des
    tags, et ça ne boxe pas la fiche. */
 .popup .fiche-infos-cols {
-  /* Cinq faits, toujours présents : Roche, Hauteur, Orientation sur la première
-     ligne ; Voies et Grimpe (sur deux colonnes) sur la seconde. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 4.5rem 6.5rem; /* largeurs fixes : même forme d'une fiche à l'autre */
-  gap: 10px 16px;
+  /* Cinq faits, toujours présents, sur deux lignes : Roche, Hauteur,
+     Orientation, puis Voies et Grimpe. Chaque ligne se cale sur son contenu ;
+     sans retour à la ligne entre colonnes, c'est le texte de la plus longue
+     (une roche à plusieurs valeurs) qui se plie dans sa colonne. */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin-top: 6px;
 }
-.popup .fiche-infos-cols .col:nth-child(5) {
-  grid-column: span 2;
+.popup .fiche-infos-cols > div {
+  display: flex;
+  gap: 24px;
+}
+/* Seule la première colonne de la ligne (la roche) se plie : les autres
+   gardent la largeur de leur libellé, qui ne doit jamais déborder. */
+.popup .fiche-infos-cols > div > .col {
+  flex: 0 0 auto;
+}
+.popup .fiche-infos-cols > div > .col:first-child {
+  flex: 0 1 auto;
 }
 .popup .col {
   display: flex;
