@@ -14,7 +14,7 @@ const CACHE_PREFIXE = 'sorties-escalade-v';
 // À bumper quand un module est ajouté à la coquille : un module absent du
 // cache fait échouer l'import au premier chargement hors ligne, et toute la
 // carte tombe. Le rafraîchissement paresseux ne le rattrape pas.
-const CACHE_NAME = `${CACHE_PREFIXE}16`;
+const CACHE_NAME = `${CACHE_PREFIXE}17`;
 
 // Cache SÉPARÉ du fond de carte, à ne surtout pas fusionner avec la coquille :
 // il n'est pas versionné par CACHE_NAME, sans quoi bumper la coquille pour
@@ -68,7 +68,6 @@ const PRECACHE_CARTE = [
   './assets/js/labels.js',
   './assets/js/marqueurs.js',
   './assets/js/popups.js',
-  './assets/js/rose-des-vents.js',
   './assets/js/liens-acces.js',
   './assets/js/bouton-gps.js',
   './assets/js/poignee-fiche.js',

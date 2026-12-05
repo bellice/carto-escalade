@@ -161,7 +161,7 @@ bouton-gps, poignee-fiche { display: contents; }
   gap: 8px;
   width: 100%;
   font-family: var(--font-mono);
-  border: 1px solid var(--muted);
+  border: 1px solid transparent; /* discret : l'action principale est l'Itinéraire */
   background: var(--stone);
   color: var(--ink);
   padding: 6px 8px;

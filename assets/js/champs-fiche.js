@@ -4,32 +4,48 @@
 
 import { escapeHtml } from './utils.js';
 
-// hauteur_max_voie_m est un PLAFOND DE SECTEUR, jamais la hauteur d'une voie
-// et jamais une longueur de corde. Vérifié sur les données : un plafond de
-// 350 m coexiste avec une voie de 13 longueurs, et sur « L'Éperon » le plafond
-// saisi (150 m) est de l'ordre de la voie entière calculée (185 m), jamais
-// d'une longueur (50 m). C'est la hauteur de la paroi.
+// hauteur_max_voie_m est la hauteur maximale du secteur : celle de sa plus
+// grande voie ou de sa paroi (un plafond de 350 m coexiste avec une voie de 13
+// longueurs). Une seule étiquette, « Hauteur », pour tous les secteurs : ce
+// n'est jamais une longueur de corde, et personne ne lit 250 m comme telle.
 //
-// D'où DEUX libellés, et c'est le libellé qui porte la distinction :
-//   secteur sans grande voie   « Hauteur 30 m »   se lit directement en corde
-//   secteur avec grande voie   « Paroi 350 m »    ne se confond avec rien
-//
-// C'est la seule donnée du site dont une mauvaise lecture a une conséquence
-// physique : annoncer « hauteur 350 m » sur une grande voie laisserait croire
-// qu'il faut une corde de 350 m. Ne jamais fusionner ces deux libellés.
-//
-// Renvoie null quand la donnée manque (12 secteurs sur 171) : la colonne
-// disparaît plutôt que d'afficher un tiret ou une valeur par défaut.
+// La colonne reste affichée quand la donnée manque (112 secteurs sur 323) : la
+// valeur est alors null, que col() rend « — ».
 export function colonneHauteur(p) {
   const m = p && p.hauteur_max_voie_m;
-  if (typeof m !== 'number' || !(m > 0)) return null;
-  return { label: (p.nb_gv || 0) > 0 ? 'Paroi' : 'Hauteur', valeur: `${m} m` };
+  const valeur = typeof m === 'number' && m > 0 ? `${m} m` : null;
+  return { label: 'Hauteur', valeur };
 }
 
-// Mini-colonne d'info (Roche / Voies, fiche falaise) : label en petite
-// majuscule au-dessus de la valeur (voir .fiche-infos-cols/.col).
-export function col(label, valeur) {
-  return `<div class="col"><span class="col-label">${label}</span><span class="col-valeur">${escapeHtml(String(valeur))}</span></div>`;
+// Mini-colonne d'info (Voies, Grimpe, Hauteur, Roche, Orientation) : label en
+// petite majuscule au-dessus de la valeur (voir .fiche-infos-cols/.col). Les
+// cinq colonnes sont toujours présentes : une valeur absente (null, vide)
+// s'affiche « — », en gris, et un lecteur d'écran lit « non renseigné ».
+// `lecture`, si donnée, est le texte lu à la place de la valeur affichée
+// (sigles d'orientation).
+export function col(label, valeur, lecture) {
+  const vide = valeur === null || valeur === undefined || valeur === '';
+  if (vide) {
+    return `<div class="col"><span class="col-label">${label}</span><span class="col-valeur col-vide"><span aria-hidden="true">—</span><span class="visuellement-cache">non renseigné</span></span></div>`;
+  }
+  const affichee = escapeHtml(String(valeur));
+  const contenu = lecture
+    ? `<span aria-hidden="true">${affichee}</span><span class="visuellement-cache">${escapeHtml(lecture)}</span>`
+    : affichee;
+  return `<div class="col"><span class="col-label">${label}</span><span class="col-valeur">${contenu}</span></div>`;
+}
+
+const NOMS_DIRECTION = {
+  N: 'Nord', NE: 'Nord-Est', E: 'Est', SE: 'Sud-Est',
+  S: 'Sud', SO: 'Sud-Ouest', O: 'Ouest', NO: 'Nord-Ouest',
+};
+
+// Orientation en sigles (E, NO) pour tenir dans la colonne ; un lecteur d'écran
+// lit les noms complets, qui se prononcent mieux que « no » ou « o ». Un sigle
+// inconnu est affiché tel quel plutôt que perdu.
+export function colonneOrientation(orientation) {
+  const sigles = (orientation || []).map((d) => String(d).trim()).filter(Boolean);
+  return col('Orientation', sigles.join(', '), sigles.map((d) => NOMS_DIRECTION[d] ?? d).join(', '));
 }
 
 // « min à pied » et non « min » : approche_min est un temps de marche.

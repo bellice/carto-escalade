@@ -25,14 +25,13 @@ after(async () => {
   await serveur?.arreter();
 });
 
-// La colonne de hauteur change de LIBELLÉ selon le secteur, et c'est tout
-// l'enjeu : « Hauteur 20 m » se lit en corde sur une couenne, « Paroi 130 m »
-// ne se confond avec aucune longueur sur une grande voie. Le test statique
-// couvre la règle ; celui-ci vérifie qu'elle atteint bien l'écran.
+// La colonne de hauteur porte le même libellé, « Hauteur », sur une couenne
+// comme sur une grande voie. Le test statique couvre la règle ; celui-ci vérifie
+// qu'elle atteint bien l'écran.
 describe('Hauteur sur la fiche', () => {
   for (const [quoi, repere, attendu] of [
     ['couennes seules', REPERES.lesRoches, 'Hauteur'],
-    ['grandes voies', REPERES.chironne, 'Paroi'],
+    ['grandes voies', REPERES.chironne, 'Hauteur'],
   ]) {
     test(`${quoi} : la colonne s'intitule « ${attendu} »`, { timeout: 90000 }, async () => {
       const { contexte, page } = await nouveauContexte(navigateur, { viewport: { width: 390, height: 844 } });
@@ -56,11 +55,8 @@ describe('Hauteur sur la fiche', () => {
           };
         });
 
-        const hauteur = r.cols.find((c) => c.label === 'Hauteur' || c.label === 'Paroi');
+        const hauteur = r.cols.find((c) => c.label === attendu);
         assert.ok(hauteur, `${repere.nom} : aucune colonne de hauteur — le champ est-il exporté ?`);
-        assert.equal(hauteur.label, attendu,
-          `${repere.nom} : intitulé « ${hauteur.label} » au lieu de « ${attendu} ». ` +
-          'Sur une grande voie, « Hauteur » laisserait croire à une longueur de corde.');
         assert.match(hauteur.valeur, /^\d+ m$/, `Valeur inattendue : « ${hauteur.valeur} »`);
         assert.equal(r.deborde, false, 'Les colonnes débordent horizontalement');
       } finally {
@@ -111,7 +107,7 @@ describe('Fiche falaise', () => {
 
       const fiche = await page.evaluate(() => ({
         titre: document.querySelector('.popup h3')?.textContent,
-        colonnes: Array.from(document.querySelectorAll('.col-label')).map((e) => e.textContent),
+        colonnes: Array.from(document.querySelectorAll('.fiche-infos-cols .col-label')).map((e) => e.textContent),
         cases: document.querySelectorAll('.histo-case').length,
         groupes: Array.from(document.querySelectorAll('.fiche-groupe-titre')).map((e) => e.textContent),
         badgesPage: Array.from(document.querySelectorAll('.topo-page-badge')).map((e) => e.textContent),
@@ -121,10 +117,11 @@ describe('Fiche falaise', () => {
 
       assert.equal(fiche.titre, 'Les Roches');
       // « Hauteur » s'intercale entre Grimpe et Roche : Les Roches n'a que des
-      // couennes, d'où ce libellé plutôt que « Paroi » (voir colonneHauteur).
-      // L'ORDRE compte et reste figé ici : Voies d'abord (le chiffre qui fait
-      // choisir un site), puis le style, puis la hauteur, puis la roche.
-      assert.deepEqual(fiche.colonnes, ['Voies', 'Grimpe', 'Hauteur', 'Roche']);
+      // couennes (voir colonneHauteur).
+      // L'ORDRE compte et reste figé ici : la paroi (roche, hauteur,
+      // orientation), puis les voies (nombre, styles). Les cinq colonnes sont
+      // toujours présentes, renseignées ou non.
+      assert.deepEqual(fiche.colonnes, ['Roche', 'Hauteur', 'Orientation', 'Voies', 'Grimpe']);
       assert.equal(fiche.cases, 44, 'Une case par voie sportive');
       assert.deepEqual(fiche.groupes, ['Accès', 'Topo papier', 'Pour aller plus loin']);
       assert.deepEqual(fiche.badgesPage, ['p. 34']);
@@ -452,18 +449,17 @@ describe('Navigation directe', () => {
   });
 });
 
-// Ménage des jetons : la rose des vents suit l'échelle typographique, et le
-// survol du bouton primaire reste dans la teinte du bouton (--forest-dark) au
-// lieu d'emprunter celle des parkings (--teal-dark).
-describe('Fiche falaise : rose des vents et bouton primaire', () => {
-  test('libellés de la rose sur les paliers --fs-*, survol en --forest-dark', { timeout: 90000 }, async () => {
+// Ménage des jetons : le survol du bouton primaire reste dans la teinte du
+// bouton (--forest-dark) au lieu d'emprunter celle des parkings (--teal-dark).
+describe('Fiche falaise : bouton primaire', () => {
+  test('survol en --forest-dark', { timeout: 90000 }, async () => {
     const { contexte, page } = await nouveauContexte(navigateur);
     try {
       await exposerCarte(page);
       await page.goto(serveur.base + CHEMIN_SORTIE, { waitUntil: 'domcontentloaded' });
       await attendreCarte(page);
       await ouvrirFalaise(page, REPERES.laTour);
-      await page.waitForSelector('.popup .rose-vents', { timeout: 10000 });
+      await page.waitForSelector('.popup a.btn-primary', { timeout: 10000 });
 
       // Valeurs de référence lues à travers le navigateur : une variable CSS
       // se résout en pixels ou en couleur seulement une fois posée sur un élément.
@@ -476,22 +472,11 @@ describe('Fiche falaise : rose des vents et bouton primaire', () => {
           el.remove();
           return calcule;
         };
-        const labels = Array.from(document.querySelectorAll('.popup .rose-vents-label'));
         return {
-          nbLabels: labels.length,
-          tailles: labels.map((l) => ({ actif: l.classList.contains('rose-vents-label-actif'), taille: getComputedStyle(l).fontSize })),
-          fs2xs: resoudre('fontSize', 'var(--fs-2xs)'),
-          fsXs: resoudre('fontSize', 'var(--fs-xs)'),
           forestDark: resoudre('backgroundColor', 'var(--forest-dark)'),
           tealDark: resoudre('backgroundColor', 'var(--teal-dark)'),
         };
       });
-      assert.ok(mesure.nbLabels > 0, 'aucun libellé de rose des vents dans la fiche');
-      for (const { actif, taille } of mesure.tailles) {
-        assert.equal(taille, actif ? mesure.fsXs : mesure.fs2xs,
-          `libellé ${actif ? 'actif' : 'inactif'} de la rose : ${taille}, attendu ${actif ? mesure.fsXs : mesure.fs2xs}`);
-      }
-
       await page.hover('.popup a.btn-primary');
       await page.waitForTimeout(300);
       const survol = await page.evaluate(() => getComputedStyle(document.querySelector('.popup a.btn-primary')).backgroundColor);

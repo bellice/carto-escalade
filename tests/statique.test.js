@@ -971,18 +971,6 @@ describe('Jetons : cohérence des usages', () => {
 });
 
 describe('Lisibilité : échelle typographique', () => {
-  // Les libellés de la rose des vents (SVG de la fiche) suivent l'échelle
-  // plutôt que des px écrits en dur. Leur rendu est à 87,5 % de la valeur, le
-  // viewBox (64) étant affiché à 56 px : voir fiche.css.
-  test('les libellés de la rose des vents utilisent les paliers --fs-*', async () => {
-    const css = await lire('assets/css/fiche.css');
-    for (const classe of ['rose-vents-label', 'rose-vents-label-actif']) {
-      const regle = new RegExp(String.raw`\.${classe}\s*\{([^}]*)\}`).exec(css);
-      assert.ok(regle, `règle .${classe} introuvable`);
-      assert.ok(/font-size:\s*var\(--fs-[\w]+\)/.test(regle[1]), `.${classe} : font-size hors de l'échelle`);
-    }
-  });
-
   // Le site s'utilise dehors, écran à bout de bras, en plein soleil. Ces
   // planchers ne sont pas des seuils WCAG (la norme n'impose aucune taille)
   // mais des minima retenus pour ce contexte : les repasser sous ces valeurs
@@ -1089,49 +1077,31 @@ describe('Lisibilité : échelle typographique', () => {
 });
 
 describe('Sécurité : échappement', () => {
-  // hauteur_max_voie_m est un plafond de SECTEUR : la hauteur de la paroi,
-  // jamais celle d'une voie et jamais une longueur de corde. Vérifié sur les
-  // données — un plafond de 350 m coexiste avec une voie de 13 longueurs.
-  // Annoncer « hauteur 350 m » sur une grande voie laisserait croire qu'il
-  // faut 350 m de corde : c'est la seule donnée du site dont une mauvaise
-  // lecture a une conséquence physique, d'où deux libellés qu'il ne faut
-  // jamais fusionner.
-  test('la hauteur ne se présente jamais comme une corde sur une grande voie', async () => {
+  // hauteur_max_voie_m : hauteur maximale du secteur, sous un seul libellé
+  // « Hauteur » (voir colonneHauteur). Une donnée absente laisse la colonne
+  // affichée, sans valeur : col() la rend « — ».
+  test('la hauteur porte toujours le libellé « Hauteur », valeur absente comprise', async () => {
     const { colonneHauteur } = await import('../assets/js/champs-fiche.js');
 
-    assert.deepEqual(colonneHauteur({ hauteur_max_voie_m: 30, nb_gv: 0 }),
-      { label: 'Hauteur', valeur: '30 m' }, 'Secteur de couennes : lisible en corde');
-    assert.deepEqual(colonneHauteur({ hauteur_max_voie_m: 350, nb_gv: 4 }),
-      { label: 'Paroi', valeur: '350 m' }, 'Dès une grande voie : « Paroi », jamais « Hauteur »');
-    // Une seule grande voie suffit à basculer : le libellé doit protéger le
-    // cas le plus dangereux du secteur, pas le cas majoritaire.
-    assert.equal(colonneHauteur({ hauteur_max_voie_m: 150, nb_gv: 1, nb_couenne: 40 }).label, 'Paroi');
-
-    // Donnée absente : la colonne disparaît, jamais de tiret ni de valeur par défaut.
-    for (const p of [{ nb_gv: 0 }, { hauteur_max_voie_m: null }, { hauteur_max_voie_m: 0 }, {}]) {
-      assert.equal(colonneHauteur(p), null, `Devrait ne rien afficher : ${JSON.stringify(p)}`);
+    assert.deepEqual(colonneHauteur({ hauteur_max_voie_m: 30, nb_gv: 0 }), { label: 'Hauteur', valeur: '30 m' });
+    assert.deepEqual(colonneHauteur({ hauteur_max_voie_m: 350, nb_gv: 4 }), { label: 'Hauteur', valeur: '350 m' });
+    for (const p of [{ nb_gv: 0 }, { nb_gv: 2 }, { hauteur_max_voie_m: null }, { hauteur_max_voie_m: 0 }, {}]) {
+      assert.deepEqual(colonneHauteur(p), { label: 'Hauteur', valeur: null }, `Valeur attendue absente : ${JSON.stringify(p)}`);
     }
   });
 
-  // Le même contrôle, mais sur les données réellement publiées : c'est là
-  // qu'une régénération pourrait introduire un secteur mal étiqueté.
-  test('aucun secteur publié ne porte « Hauteur » alors qu\'il a une grande voie', async () => {
+  // Une hauteur existe bien dans les données publiées : si l'export la perdait,
+  // la colonne n'afficherait plus que des « — ».
+  test('des secteurs publiés portent une hauteur', async () => {
     const { colonneHauteur } = await import('../assets/js/champs-fiche.js');
-    const fautifs = [];
     let avec = 0;
     for (const lieu of LIEUX) {
       const geo = await geojsonDe(lieu);
       for (const f of geo.features) {
-        const p = f.properties;
-        if (p.categorie !== 'falaise') continue;
-        const c = colonneHauteur(p);
-        if (!c) continue;
-        avec++;
-        if (c.label === 'Hauteur' && (p.nb_gv || 0) > 0) fautifs.push(`${lieu}/${p.secteur}`);
+        if (f.properties.categorie === 'falaise' && colonneHauteur(f.properties).valeur) avec++;
       }
     }
-    assert.deepEqual(fautifs, [], `Étiquetés « Hauteur » malgré des grandes voies : ${fautifs.join(', ')}`);
-    assert.ok(avec > 0, 'Aucun secteur ne porte de hauteur — le champ est-il bien exporté ?');
+    assert.ok(avec > 0, 'Aucun secteur ne porte de hauteur : le champ est-il bien exporté ?');
   });
 
   test('escapeHtml échappe aussi les guillemets (contexte attribut)', async () => {

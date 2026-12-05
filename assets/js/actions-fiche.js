@@ -122,4 +122,25 @@ export function cablerActionsFiche({
     ecrireFicheReduite(reduite);
     synchroniserPoignee(poignee, reduite);
   });
+
+  // Glissé sur la poignée : même état replié/déplié que le clic, avec un cran de
+  // plus vers le bas, la fermeture (comme la croix : popup.remove()). Un glissé
+  // vers le bas qui va loin ferme directement, même depuis la fiche dépliée.
+  // Le détail des voies, plein écran, ne se glisse pas.
+  document.addEventListener('glisser-fiche', (e) => {
+    const poignee = e.target.closest('poignee-fiche');
+    const contenu = poignee && poignee.closest('.maplibregl-popup-content');
+    if (!contenu || contenu.classList.contains('detail-voies-ouvert')) return;
+    const reduite = contenu.classList.contains('fiche-reduite');
+    const bas = e.detail.sens === 'bas';
+    if (bas && (reduite || e.detail.loin)) {
+      const courante = popupCourante();
+      if (courante) courante.remove();
+      return;
+    }
+    if (bas === reduite) return; // bas sur dépliée = replier, haut sur repliée = déplier
+    contenu.classList.toggle('fiche-reduite', bas);
+    ecrireFicheReduite(bas);
+    synchroniserPoignee(poignee, bas);
+  });
 }

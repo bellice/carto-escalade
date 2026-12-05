@@ -1,5 +1,5 @@
 // popups.js — assemble le HTML des 2 popups (falaise, parking) à partir
-// des briques de rose-des-vents.js, liens-acces.js et champs-fiche.js. Pur
+// des briques de liens-acces.js et champs-fiche.js. Pur
 // templating : pas d'état, chaque fonction ne dépend que de ses paramètres.
 // Seuls popupFalaise et popupParking servent hors de ce fichier
 // (marqueurs.js). L'histogramme et le détail des voies, chargés à la demande,
@@ -7,14 +7,13 @@
 
 import { escapeHtml, urlSure } from './utils.js';
 import { secteurDistinct } from './donnees.js';
-import { construireCoinInfos } from './rose-des-vents.js';
 import { lienItineraire, boutonGps, construireActionsSecondaires } from './liens-acces.js';
-import { col, colonneHauteur, champParkingAssocie, champLiensFalaises, libelleRoche, styleGrimpe } from './champs-fiche.js';
+import { col, colonneHauteur, colonneOrientation, champParkingAssocie, champLiensFalaises, libelleRoche, styleGrimpe } from './champs-fiche.js';
 
 // Poignée de la fiche mobile, commune aux trois popups. <poignee-fiche>
 // (poignee-fiche.js) lui ajoute le repli ; sans lui, c'est un <button> natif.
 // Sans attribut `reduite` : fiche dépliée, ce que dit le HTML ci-dessous.
-const POIGNEE_FICHE = '<poignee-fiche><button type="button" class="poignee-fiche" aria-expanded="true" aria-label="Réduire la fiche"><span class="poignee-texte">Réduire</span></button></poignee-fiche>';
+const POIGNEE_FICHE = '<poignee-fiche><button type="button" class="poignee-fiche" aria-expanded="true" aria-label="Voir moins d’informations"><span class="poignee-texte">Voir moins</span></button></poignee-fiche>';
 
 // Groupe "Topo papier" (voir escalade/db/schema/01_falaise.sql, 00_source.sql) :
 // but de retrouver ce secteur dans le topo qu'on a sous la main en
@@ -80,18 +79,20 @@ export function popupFalaise(p, lat, lon, cle) {
   // suffit à signaler "nouveau sujet" sans ajouter le moindre élément visuel.
   const rowsLogistique = []; // comment y aller
 
-  // Métadonnées clés en COLONNES ÉTROITES (Voies / Grimpe / Roche) : mini-
-  // colonnes sans bordure, label en petite majuscule au-dessus de la valeur.
-  // Ordre : VOIES d'abord (le chiffre clé pour choisir un site), puis GRIMPE
-  // (les styles présents : "sportive, trad"), puis Roche (qualificatif géologique).
-  const cols = [];
-  if (p.nb_voie_total) cols.push(col('Voies', p.nb_voie_total));
-  const grimpe = styleGrimpe(p);
-  if (grimpe) cols.push(col('Grimpe', grimpe));
+  // Cinq faits clés en COLONNES ÉTROITES, toujours les mêmes et dans le même
+  // ordre, qu'ils soient renseignés ou non (« — » sinon) : une fiche garde sa
+  // forme d'un secteur à l'autre. Deux lignes : la paroi (roche, hauteur,
+  // orientation), puis les voies (nombre et styles, juste au-dessus de l'histogramme
+  // des cotations qui les détaille).
   const haut = colonneHauteur(p);
-  if (haut) cols.push(col(haut.label, haut.valeur));
-  if (p.type_roche) cols.push(col('Roche', libelleRoche(p.type_roche)));
-  let contenuCaractere = cols.length ? `<div class="fiche-infos-cols">${cols.join('')}</div>` : '';
+  const colonnes = `<div class="fiche-infos-cols">${[
+    col('Roche', p.type_roche ? libelleRoche(p.type_roche) : null),
+    col(haut.label, haut.valeur),
+    colonneOrientation(p.orientation),
+    col('Voies', p.nb_voie_total || null),
+    col('Grimpe', styleGrimpe(p) || null),
+  ].join('')}</div>`;
+  let histogramme = '';
 
   if (p.nb_voie_total && p.routes) {
     // Histogramme des cotations, chargé à la demande (voir chargerDetailVoies) :
@@ -101,7 +102,7 @@ export function popupFalaise(p, lat, lon, cle) {
     // colonne Voies. data-autres-disciplines : calculé ici (p est déjà
     // disponible), relu par chargerDetailVoies au moment du rendu différé.
     const autresDisciplines = (p.nb_voie_trad || p.nb_voie_artificielle || p.nb_voie_moulinette) ? '1' : '0';
-    contenuCaractere += `<div class="voies-histo-placeholder" data-route="${escapeHtml(String(p.routes))}" data-route-falaise="${escapeHtml(String(p.routes_falaise))}" data-autres-disciplines="${autresDisciplines}"></div>`;
+    histogramme = `<div class="voies-histo-placeholder" data-route="${escapeHtml(String(p.routes))}" data-route-falaise="${escapeHtml(String(p.routes_falaise))}" data-autres-disciplines="${autresDisciplines}"></div>`;
   }
   if (p.parking_associe && p.parking_associe.length) {
     const noms = p.parking_associe;
@@ -124,12 +125,16 @@ export function popupFalaise(p, lat, lon, cle) {
   rowsLogistique.push(`<a class="btn-primary" href="${lienItineraire(lat, lon, p.nom)}" target="_blank" rel="noopener">Itinéraire</a>`);
   rowsLogistique.push(boutonGps(lat, lon));
 
+  // Ordre de lecture : décrire (colonnes), décider (cotations), puis y aller.
   const rows = [
-    contenuCaractere,
+    colonnes,
+    histogramme,
     `<div class="fiche-groupe-suivant"><div class="fiche-groupe-titre">Accès</div>${rowsLogistique.join('')}</div>`,
   ];
 
-  const secteur = secteurDistinct(p);
+  // Deux niveaux : le nom de la falaise, puis son secteur et son site sur une
+  // seule ligne.
+  const sousTitre = [secteurDistinct(p), p.site].filter(Boolean).join(' · ');
   const urlOblyk = urlSure(p.lien_oblyk);
   const urlC2C = urlSure(p.lien_camptocamp);
   const lienOblyk = urlOblyk ? `<a href="${escapeHtml(urlOblyk)}" target="_blank" rel="noopener">Voir sur Oblyk</a>` : '';
@@ -144,17 +149,15 @@ export function popupFalaise(p, lat, lon, cle) {
       ${POIGNEE_FICHE}
       <div class="popup-entete">
         <div class="popup-titre-bloc">
-          <span class="cat-tag falaise">Secteur</span>
           <h3>${escapeHtml(p.nom)}</h3>
-          ${secteur ? `<p class="sous-titre">${escapeHtml(secteur)}</p>` : ''}
+          ${sousTitre ? `<p class="sous-titre">${escapeHtml(sousTitre)}</p>` : ''}
         </div>
-        ${construireCoinInfos(p.orientation)}
       </div>
       <div class="fiche-infos">${rows.join('')}</div>
       <div class="actions">
         ${groupeTopo(p)}
         ${groupePlusLoin}
-        <button type="button" class="btn-partager" data-cle="${escapeHtml(cle)}" data-nom="${escapeHtml(p.nom)}">Partager cette fiche</button>
+        <button type="button" class="btn-partager" data-cle="${escapeHtml(cle)}" data-nom="${escapeHtml(p.nom)}">Partager</button>
       </div>
     </div>`;
 }

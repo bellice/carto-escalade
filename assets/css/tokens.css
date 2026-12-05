@@ -57,7 +57,6 @@
      technique : MapLibre ne lit pas ce jeton pour les cercles de secteurs, dont
      le contour est --ink (couche-falaises.js). */
   --blanc: white;
-  --rose-pointe: #d8d4ca;
 
   /* Voiles et teintes : fonds translucides des libellés de la carte, teintes
      de survol et de zébrure. */

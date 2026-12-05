@@ -27,14 +27,17 @@
       un contenu court (popup parking, souvent plus courte qu'une popup
       falaise) restait en largeur naturelle au lieu de remplir la feuille —
       max-width seul ne force pas la largeur à s'étendre. */
-    max-height: min(45vh, 380px);
+    --hauteur-depliee: min(45vh, 380px); /* remplacée par la mesure, voir poserEtatFiche (marqueurs.js) */
+    max-height: var(--hauteur-depliee);
     overflow-y: auto;
     padding-top: 34px !important;
     box-shadow: var(--ombre-feuille) !important;
     transition: max-height 0.2s ease;
   }
   .maplibregl-popup-content.fiche-reduite {
-    max-height: min(25vh, 220px);
+    /* --hauteur-reduite : posée par poserEtatFiche (marqueurs.js). Jamais
+       plus haute que la fiche dépliée. */
+    max-height: min(var(--hauteur-reduite, min(25vh, 220px)), 60vh);
   }
   .maplibregl-popup-content.detail-voies-ouvert {
     /* pas 100vh : sur mobile, "vh" se base sur la hauteur du viewport barre
@@ -60,12 +63,13 @@
     top: 4px;
     left: 50%;
     transform: translateX(-50%);
-    width: 90px;
+    width: 70%; /* laisse au moins 44px de chaque côté pour la croix, dès 320px */
     height: 30px;
     padding: 6px 0 0;
     border: none;
     background: none;
     cursor: pointer;
+    touch-action: none; /* le glissé de <poignee-fiche> ne doit pas devenir un scroll */
   }
   .popup .poignee-fiche::before {
     content: "";
@@ -79,11 +83,20 @@
     font-size: var(--fs-xs);
     color: var(--muted);
   }
+  /* Anneau de focus sur la barre visible : la zone tactile, large, ne devient
+     pas un grand cadre par-dessus l'en-tête. Le libellé se souligne en plus. */
   .popup .poignee-fiche:focus-visible {
+    outline: none;
+  }
+  .popup .poignee-fiche:focus-visible::before {
     outline: 2px solid var(--forest);
-    outline-offset: 2px;
+    outline-offset: 3px;
+  }
+  .popup .poignee-fiche:focus-visible .poignee-texte {
+    text-decoration: underline;
   }
   .maplibregl-popup-close-button {
+    color: var(--muted);
     width: 32px;
     height: 32px;
     font-size: var(--fs-xl);
@@ -93,6 +106,7 @@
   .popup-entete {
     padding-right: 38px; /* bouton de fermeture plus grand sur mobile (32px) */
   }
+
 
   /* La popup occupe toute la largeur du viewport sur mobile (pas les 260px
      plafonnés du desktop) : il y a objectivement plus de place, l'histogramme

@@ -31,10 +31,8 @@
   color: var(--forest);
 }
 
-/* En-tête falaise : bloc titre à gauche, orientation à droite (voir
-   construireCoinInfos dans app.js) — auparavant vide sur cette même ligne.
-   Le type de roche reste dans la fiche d'infos classique (popupFalaise) :
-   simple valeur texte, pas de widget dédié à caser ici. */
+/* En-tête falaise : deux niveaux, le nom puis « secteur · site ». Les faits
+   (voies, grimpe, hauteur, roche, orientation) sont dans .fiche-infos-cols. */
 .popup-entete {
   display: flex;
   justify-content: space-between;
@@ -44,65 +42,6 @@
 }
 .popup-titre-bloc {
   min-width: 0;
-}
-.popup-coin {
-  flex-shrink: 0;
-  width: 56px; /* = largeur de .rose-vents (SVG) */
-  display: flex;
-  justify-content: center;
-  /* Petit décalage vers le bas (4px) pour que le N ne colle pas au haut de
-     l'en-tête sans pour autant descendre trop (10px testé = trop bas). */
-  padding-top: 4px;
-}
-
-/* Rose des vents miniature (voir roseDesVents dans app.js) : un anneau de
-   petites pastilles (une par direction), pas un disque plein — cohérent avec
-   le vocabulaire "dot" déjà utilisé dans la légende. Les pastilles ET les
-   libellés sont des <span> positionnés par un transform calculé en JS
-   (rotation + décalage + contre-rotation pour rester droit) ; top/left/margin
-   ci-dessous centrent chaque <span> sur l'anneau avant rotation, pour que le
-   pivot tombe bien au centre. Le conteneur (60px) est volontairement plus
-   grand que l'anneau visible (24px) : les libellés dépassent de l'anneau à
-   ~22px du centre, sans cette marge ils chevauchaient le texte "roche"
-   juste au-dessus (bug remonté après test).
-   */
-/* Rose des vents en SVG (voir roseDesVents) : une vraie rose à 8 pointes
-   (4 cardinales longues + 4 intercardinales courtes), pointes actives en
-   encre pleine, inactives en remplissage doux. Vectorielle donc nette (pas
-   de "pixelisation"), avec l'identité d'une rose des vents classique. */
-.rose-vents {
-  display: block;
-  width: 56px;
-  height: 56px;
-}
-.rose-vents-anneau {
-  fill: none;
-  stroke: var(--stone-dark);
-  stroke-width: 1.5;
-}
-.rose-vents-pointe {
-  fill: var(--rose-pointe);
-  opacity: 0.55;
-}
-.rose-vents-pointe-actif {
-  fill: var(--ink);
-  opacity: 1;
-}
-.rose-vents-centre {
-  fill: var(--ink);
-}
-/* Le SVG a un viewBox de 64 affiché à 56 px : les tailles de police sont en
-   unités du viewBox et se rendent à 87,5 % (--fs-2xs donne 9,8 px à l'écran,
-   --fs-xs 10,5 px). */
-.rose-vents-label {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  fill: var(--muted);
-}
-.rose-vents-label-actif {
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  fill: var(--ink);
 }
 
 /* Poignée de la feuille du bas mobile — sans objet hors de ce contexte
@@ -226,14 +165,21 @@
    au-dessus de la valeur — plus léger que des tuiles, plus structuré que des
    tags, et ça ne boxe pas la fiche. */
 .popup .fiche-infos-cols {
-  display: flex;
-  gap: 24px;
+  /* Cinq faits, toujours présents : Roche, Hauteur, Orientation sur la première
+     ligne ; Voies et Grimpe (sur deux colonnes) sur la seconde. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 6.5rem; /* largeurs fixes : même forme d'une fiche à l'autre */
+  gap: 10px 16px;
   margin-top: 6px;
+}
+.popup .fiche-infos-cols .col:nth-child(5) {
+  grid-column: span 2;
 }
 .popup .col {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 .popup .col-label {
   /* Même taille que les micro-titres de section (ex. "Accès", .fiche-groupe-titre) :
@@ -244,6 +190,11 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
+}
+/* Donnée absente : « — » en gris, sans le poids d'une valeur. */
+.popup .col-valeur.col-vide {
+  color: var(--muted);
+  font-weight: 400;
 }
 .popup .col-valeur {
   font-family: var(--font-mono);
@@ -291,6 +242,14 @@
 /* Emplacement réservé à l'histogramme tant que routes/<id>.json n'est pas
    chargé (voir popupFalaise) : invisible tant que vide, pour ne pas créer
    un trou dans la fiche. */
+.popup:not(.mode-detail-voies) .voies-histo-placeholder {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stone-dark);
+}
+.popup:not(.mode-detail-voies) .voies-histo-placeholder .legende-titre {
+  margin-top: 0;
+}
 .voies-histo-placeholder:empty {
   display: none;
 }

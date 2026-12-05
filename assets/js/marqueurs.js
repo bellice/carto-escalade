@@ -168,6 +168,8 @@ export function synchroniserPoignee(poignee, reduire) {
   if (composant) composant.toggleAttribute('reduite', reduire);
 }
 
+let mesureurHauteurReduite = null; // créé à l'usage : absent hors d'un navigateur
+
 // Pose l'état replié/déplié partagé (estFicheReduite) sur une fiche qui
 // vient de s'ouvrir. toggle(classe, force) et non add/remove conditionnel :
 // ce conteneur est réutilisé et peut porter un état périmé. La transition est
@@ -178,6 +180,41 @@ function poserEtatFiche(elPopup, estFicheReduite) {
   const contenu = elPopup?.querySelector('.maplibregl-popup-content');
   if (!contenu) return;
   const reduire = Boolean(estFicheReduite?.());
+  // Les deux hauteurs de la fiche s'arrêtent entre deux blocs, jamais au
+  // milieu d'un texte : réduite après l'en-tête et les colonnes Voies / Grimpe /
+  // Roche ; dépliée après le dernier bloc (colonnes, histogramme des cotations,
+  // lignes de l'Accès) qui tient dans 60 % de l'écran. Parking : valeurs de la CSS.
+  mesureurHauteurReduite ??= new ResizeObserver((entrees) => {
+    for (const { target } of entrees) {
+      const fiche = target.closest('.maplibregl-popup-content');
+      if (!fiche) continue;
+      const bas = (el) => el.offsetTop + el.offsetHeight;
+      const haut = fiche.querySelector('.fiche-infos-cols') || fiche.querySelector('.popup-entete');
+      const histo = fiche.querySelector('.voies-histo-placeholder');
+      const acces = fiche.querySelector('.fiche-infos .fiche-groupe-suivant');
+      // offsetHeight vaut 0 tant que la fiche n'est pas mise en page (« open »
+      // la précède de quelques dizaines de ms) ; dans le détail des voies, les
+      // colonnes sont masquées.
+      if (!haut || !haut.offsetHeight || fiche.querySelector('.mode-detail-voies')) continue;
+      const reduite = bas(haut) + 8;
+      fiche.style.setProperty('--hauteur-reduite', `${reduite}px`);
+      // Le titre « Accès » seul, sans sa première ligne, n'est pas un arrêt.
+      const blocs = [...(histo && histo.offsetHeight ? [histo, ...histo.children] : []), ...(acces ? [...acces.children].slice(1) : [])];
+      const arrets = [haut, ...blocs].map((el) => bas(el) + 8).sort((x, y) => x - y);
+      // Le plus grand arrêt qui tient dans 60 % de l'écran ; si rien n'ajoute au
+      // moins 60 px à la fiche réduite (petit écran), le prochain bloc entier,
+      // jusqu'à 72 %. Sinon la CSS garde sa valeur : la fiche s'agrandit quand même.
+      const grand = arrets.filter((h) => h <= window.innerHeight * 0.6).at(-1);
+      const depliee = grand >= reduite + 60 ? grand : arrets.find((h) => h >= reduite + 60 && h <= window.innerHeight * 0.72);
+      if (depliee) fiche.style.setProperty('--hauteur-depliee', `${depliee}px`);
+      else fiche.style.removeProperty('--hauteur-depliee');
+    }
+  });
+  mesureurHauteurReduite.observe(contenu);
+  // Le placeholder reçoit l'histogramme après coup, sans que la feuille, déjà
+  // au plafond, ne change de taille : on l'observe aussi.
+  const histoFiche = contenu.querySelector('.voies-histo-placeholder');
+  if (histoFiche) mesureurHauteurReduite.observe(histoFiche);
   contenu.style.transition = 'none';
   contenu.classList.toggle('fiche-reduite', reduire);
   contenu.offsetHeight;

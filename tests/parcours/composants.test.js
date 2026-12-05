@@ -205,6 +205,10 @@ describe('Composant <poignee-fiche>', () => {
       maxHauteur: Number.parseFloat(getComputedStyle(contenu).maxHeight),
       hauteur: rc.height, bas: rc.bottom, hautBouton: rb.top - rc.top,
       hauteurFenetre: window.innerHeight,
+      // Blocs de la fiche, en px depuis le haut de la feuille : les hauteurs
+      // réduite et dépliée doivent s'arrêter entre deux blocs.
+      finColonnes: (() => { const c = contenu.querySelector('.fiche-infos-cols'); return c.offsetTop + c.offsetHeight; })(),
+      debutAcces: contenu.querySelector('.fiche-infos .fiche-groupe-suivant').offsetTop,
     };
   });
 
@@ -226,8 +230,9 @@ describe('Composant <poignee-fiche>', () => {
       assert.equal(structure.enfant, 'poignee-fiche', 'Le <button> natif doit être dans <poignee-fiche>');
 
       const deplie = await lire(page);
-      assert.deepEqual([deplie.reduite, deplie.ariaExpanded, deplie.nom, deplie.texte], [false, 'true', 'Réduire la fiche', 'Réduire'], 'Fiche ouverte : dépliée');
-      assert.ok(Math.abs(deplie.maxHauteur - Math.min(0.45 * deplie.hauteurFenetre, 380)) < 1, `plafond déplié attendu : min(45vh, 380px), obtenu ${deplie.maxHauteur}px`);
+      assert.deepEqual([deplie.reduite, deplie.ariaExpanded, deplie.nom, deplie.texte], [false, 'true', 'Voir moins d’informations', 'Voir moins'], 'Fiche ouverte : dépliée');
+      assert.ok(deplie.maxHauteur <= 0.6 * deplie.hauteurFenetre + 1, `plafond déplié : au plus 60 % de l'écran, obtenu ${deplie.maxHauteur}px`);
+      assert.ok(deplie.maxHauteur > deplie.finColonnes, 'La fiche dépliée doit être plus haute que ses colonnes');
 
       const modes = [
         ['clic', () => poignee.click()],
@@ -243,23 +248,29 @@ describe('Composant <poignee-fiche>', () => {
         const e = await lire(page);
         assert.equal(e.reduite, replie, `${mode} : classe fiche-reduite ${replie ? 'attendue' : 'absente'}`);
         assert.equal(e.ariaExpanded, String(!replie), `${mode} : aria-expanded`);
-        assert.equal(e.nom, replie ? 'Agrandir la fiche' : 'Réduire la fiche', `${mode} : nom accessible`);
-        assert.equal(e.texte, replie ? 'Agrandir' : 'Réduire', `${mode} : texte`);
-        const attendu = replie ? Math.min(0.25 * e.hauteurFenetre, 220) : Math.min(0.45 * e.hauteurFenetre, 380);
-        assert.ok(Math.abs(e.maxHauteur - attendu) < 1, `${mode} : plafond de hauteur attendu ${attendu}px, obtenu ${e.maxHauteur}px`);
+        assert.equal(e.nom, replie ? 'Voir plus d’informations' : 'Voir moins d’informations', `${mode} : nom accessible`);
+        assert.equal(e.texte, replie ? 'Voir plus' : 'Voir moins', `${mode} : texte`);
+        if (replie) {
+          // La coupure tombe entre deux blocs : après les colonnes, avant l'Accès.
+          assert.ok(e.maxHauteur >= e.finColonnes - 0.5 && e.maxHauteur <= e.debutAcces + 0.5,
+            `${mode} : fiche réduite à ${e.maxHauteur}px, attendu entre ${e.finColonnes}px (fin des colonnes) et ${e.debutAcces}px (début de l'Accès)`);
+        } else {
+          assert.ok(Math.abs(e.maxHauteur - deplie.maxHauteur) < 1, `${mode} : plafond déplié inchangé (${e.maxHauteur}px contre ${deplie.maxHauteur}px)`);
+        }
         // Position : la feuille reste ancrée en bas, la poignée en haut de la feuille.
         assert.ok(Math.abs(e.bas - deplie.bas) < 1.5, `${mode} : la feuille doit rester ancrée en bas (${e.bas} contre ${deplie.bas})`);
         assert.ok(Math.abs(e.hautBouton - deplie.hautBouton) < 1.5, `${mode} : la poignée doit rester en haut de la feuille`);
         assert.equal(replie ? e.hauteur < deplie.hauteur : Math.abs(e.hauteur - deplie.hauteur) < 1.5, true, `${mode} : hauteur de la feuille`);
       }
 
-      // Focus au clavier : le même contour de 2 px que les autres boutons.
+      // Focus au clavier : contour de 2 px sur la barre visible de la poignée (::before),
+      // pas sur la zone tactile, large, qui recouvre l’en-tête.
       await poignee.focus();
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       const focus = await page.evaluate(() => {
         const el = document.activeElement;
-        const cs = getComputedStyle(el);
+        const cs = getComputedStyle(el, '::before');
         return { estPoignee: el.matches('poignee-fiche > button.poignee-fiche'), style: cs.outlineStyle, largeur: cs.outlineWidth };
       });
       assert.equal(focus.estPoignee, true, 'Le focus clavier doit atteindre le <button>');
@@ -286,7 +297,7 @@ describe('Composant <poignee-fiche>', () => {
       await ouvrirFalaise(page, REPERES.laTour);
       assert.notEqual(await titre(), premiere, 'Une autre fiche doit être ouverte');
       let e = await lire(page);
-      assert.deepEqual([e.reduite, e.ariaExpanded, e.nom, e.texte], [true, 'false', 'Agrandir la fiche', 'Agrandir'], 'La deuxième fiche s\'ouvre repliée');
+      assert.deepEqual([e.reduite, e.ariaExpanded, e.nom, e.texte], [true, 'false', 'Voir plus d’informations', 'Voir plus'], 'La deuxième fiche s\'ouvre repliée');
 
       await page.locator('.popup .poignee-fiche').first().click();
       await page.waitForTimeout(450);
@@ -295,7 +306,7 @@ describe('Composant <poignee-fiche>', () => {
       // Et dépliée pour la suivante.
       await ouvrirFalaise(page, REPERES.chironne);
       e = await lire(page);
-      assert.deepEqual([e.reduite, e.ariaExpanded, e.nom, e.texte], [false, 'true', 'Réduire la fiche', 'Réduire'], 'La troisième fiche s\'ouvre dépliée');
+      assert.deepEqual([e.reduite, e.ariaExpanded, e.nom, e.texte], [false, 'true', 'Voir moins d’informations', 'Voir moins'], 'La troisième fiche s\'ouvre dépliée');
 
       // Le détail des voies déplie localement, puis restaure l'état choisi (replié).
       await page.locator('.popup .poignee-fiche').first().click();
@@ -306,7 +317,7 @@ describe('Composant <poignee-fiche>', () => {
       await page.locator('.btn-retour-fiche').click();
       await page.waitForTimeout(450);
       e = await lire(page);
-      assert.deepEqual([e.reduite, e.ariaExpanded, e.texte], [true, 'false', 'Agrandir'], 'Au retour du détail, l\'état replié choisi est restauré');
+      assert.deepEqual([e.reduite, e.ariaExpanded, e.texte], [true, 'false', 'Voir plus'], 'Au retour du détail, l\'état replié choisi est restauré');
     } finally {
       await contexte.close();
     }
@@ -330,7 +341,7 @@ describe('Composant <poignee-fiche>', () => {
       await poignee.click();
       await page.waitForTimeout(450);
       const e = await lire(page);
-      assert.deepEqual([e.reduite, e.ariaExpanded, e.texte], [false, 'true', 'Réduire'], 'Sans le composant, rien ne se replie');
+      assert.deepEqual([e.reduite, e.ariaExpanded, e.texte], [false, 'true', 'Voir moins'], 'Sans le composant, rien ne se replie');
       assert.deepEqual(erreurs, [], 'Un clic sur le bouton natif ne doit produire aucune erreur');
     } finally {
       await contexte.close();
@@ -356,7 +367,7 @@ describe('Composant <poignee-fiche>', () => {
       await page.waitForFunction(() => customElements.get('poignee-fiche') !== undefined, null, { timeout: 30000 });
       await page.waitForFunction(() => document.querySelector('.popup .poignee-fiche').getAttribute('aria-expanded') === 'false', null, { timeout: 3000 });
       const e = await lire(page);
-      assert.deepEqual([e.ariaExpanded, e.nom, e.texte], ['false', 'Agrandir la fiche', 'Agrandir'], 'À la mise à niveau, la poignée doit refléter l\'attribut');
+      assert.deepEqual([e.ariaExpanded, e.nom, e.texte], ['false', 'Voir plus d’informations', 'Voir plus'], 'À la mise à niveau, la poignée doit refléter l\'attribut');
     } finally {
       await contexte.close();
     }
